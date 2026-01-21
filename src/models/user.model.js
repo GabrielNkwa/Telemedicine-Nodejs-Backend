@@ -1,5 +1,4 @@
 import mongoose from "mongoose"
-import bcrypt from "bcryptjs"
 
 const userSchema = new mongoose.Schema({
     email: {
@@ -54,6 +53,14 @@ const userSchema = new mongoose.Schema({
     }
 
 }, {timestamps: true})
+
+//remove password from json body
+userSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.password;
+        return ret;
+    }
+});
 
 const User = mongoose.model("User", userSchema)
 
