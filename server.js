@@ -1,26 +1,30 @@
-import "dotenv/config"
-import express from "express"
-import requestLogger from "./src/middleware/logger.middleware.js";
+// server.js
+import "dotenv/config";
+import Fastify from "fastify";
 
-//create express app
-const app = express()
-
-//requests logger
-app.use(requestLogger);
-
-//server port
-const port = process.env.PORT || 3000;
-
-//express json middleware
-app.use(express.json())
-
-// Example route
-app.get('/', (req, res) => { 
-    res.send('Hello World!'); 
+// create fastify app
+const app = Fastify({
+  logger: true 
 });
 
-//server
-app.listen(port, () => {
-    console.log(`Server is running on port ${port}`)
-})
+// server port
+const port = process.env.PORT || 3000;
 
+
+// Example route
+app.get("/", async (req, reply) => {
+  return "Hello World!";
+});
+
+// start server
+const start = async () => {
+  try {
+    await app.listen({ port });
+    console.log(`Server is running on port ${port}`);
+  } catch (err) {
+    app.log.error(err);
+    process.exit(1);
+  }
+};
+
+start();
