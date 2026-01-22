@@ -13,8 +13,8 @@ const paymentSchema = new mongoose.Schema({
     payer_user_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
-        required: true,
-        index: true
+        index: true,
+        required: true
     },
 
     payer_organization_id: {
@@ -54,7 +54,7 @@ const paymentSchema = new mongoose.Schema({
     },
 
     amount: {
-        type: Number,
+        type: Number, // DECIMAL(10,2) equivalent
         required: true
     },
 
@@ -80,8 +80,8 @@ const paymentSchema = new mongoose.Schema({
     transaction_reference: {
         type: String,
         maxlength: 100,
-        required: true,
-        unique: true
+        unique: true,
+        required: true
     },
 
     payment_gateway: {
@@ -98,7 +98,7 @@ const paymentSchema = new mongoose.Schema({
     },
 
     related_entity_id: {
-        type: String, // could be UUID string referencing consultation, prescription, order, etc.
+        type: mongoose.Schema.Types.ObjectId,
         default: null,
         index: true
     },
@@ -110,7 +110,7 @@ const paymentSchema = new mongoose.Schema({
     },
 
     payment_metadata: {
-        type: Object, // flexible JSON structure
+        type: Object,
         default: {}
     },
 
@@ -145,7 +145,7 @@ const paymentSchema = new mongoose.Schema({
         default: Date.now
     }
 
-}, { timestamps: false }); // explicit created_at & updated_at fields
+}, { timestamps: false });
 
 // Middleware to auto-update `updated_at`
 paymentSchema.pre("save", function(next) {
@@ -153,7 +153,19 @@ paymentSchema.pre("save", function(next) {
     next();
 });
 
-// Composite indexes
+// Indexes
+paymentSchema.index({ transaction_reference: 1 }, { unique: true });
+paymentSchema.index({ payer_user_id: 1 });
+paymentSchema.index({ payer_organization_id: 1 });
+paymentSchema.index({ payee_user_id: 1 });
+paymentSchema.index({ payee_organization_id: 1 });
+paymentSchema.index({ payment_type: 1 });
+paymentSchema.index({ payment_status: 1 });
+paymentSchema.index({ payment_gateway: 1 });
+paymentSchema.index({ related_entity_id: 1 });
+paymentSchema.index({ paid_at: 1 });
+
+// Composite index
 paymentSchema.index({ payer_user_id: 1, payment_status: 1 });
 
 const Payment = mongoose.model("Payment", paymentSchema);

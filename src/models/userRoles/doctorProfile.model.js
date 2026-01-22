@@ -12,9 +12,9 @@ const doctorProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        unique: true // one-to-one relationship with User
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
     },
 
     specialization: {
@@ -32,8 +32,8 @@ const doctorProfileSchema = new mongoose.Schema({
     license_number: {
         type: String,
         maxlength: 100,
-        required: true,
-        unique: true
+        unique: true,
+        required: true
     },
 
     license_issuing_authority: {
@@ -75,7 +75,7 @@ const doctorProfileSchema = new mongoose.Schema({
     },
 
     consultation_fee: {
-        type: Number,
+        type: Number, // DECIMAL(10,2) equivalent
         required: true
     },
 
@@ -122,8 +122,8 @@ const doctorProfileSchema = new mongoose.Schema({
     },
 
     rating_average: {
-        type: Number,
-        default: 0.0,
+        type: Number, // DECIMAL(3,2) equivalent
+        default: 0.00,
         index: true
     },
 
@@ -133,8 +133,8 @@ const doctorProfileSchema = new mongoose.Schema({
     },
 
     availability_schedule: {
-        type: Object, // flexible JSON structure
-        default: {}
+        type: [String], // could be structured JSON, simplified as array
+        default: []
     },
 
     is_accepting_patients: {
@@ -160,6 +160,14 @@ doctorProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+doctorProfileSchema.index({ user_id: 1 }, { unique: true });
+doctorProfileSchema.index({ license_number: 1 }, { unique: true });
+doctorProfileSchema.index({ specialization: 1 });
+doctorProfileSchema.index({ credentials_verified: 1 });
+doctorProfileSchema.index({ rating_average: 1 });
+doctorProfileSchema.index({ is_accepting_patients: 1 });
 
 const DoctorProfile = mongoose.model("DoctorProfile", doctorProfileSchema);
 

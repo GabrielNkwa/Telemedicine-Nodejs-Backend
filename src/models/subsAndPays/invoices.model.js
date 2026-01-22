@@ -13,14 +13,14 @@ const invoiceSchema = new mongoose.Schema({
     invoice_number: {
         type: String,
         maxlength: 50,
-        required: true,
         unique: true,
+        required: true,
         index: true
     },
 
     payment_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Payment",
+        ref: "Payment", // foreign key reference to Payment model
         required: true,
         index: true
     },
@@ -57,12 +57,12 @@ const invoiceSchema = new mongoose.Schema({
     },
 
     line_items: {
-        type: [Object], // array of itemized charges
+        type: [Object], // Array of itemized charges
         required: true
     },
 
     subtotal: {
-        type: Number,
+        type: Number, // DECIMAL(10,2) equivalent
         required: true
     },
 
@@ -110,6 +110,14 @@ invoiceSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+invoiceSchema.index({ invoice_number: 1 }, { unique: true });
+invoiceSchema.index({ payment_id: 1 });
+invoiceSchema.index({ billed_to_user_id: 1 });
+invoiceSchema.index({ billed_to_organization_id: 1 });
+invoiceSchema.index({ status: 1 });
+invoiceSchema.index({ due_date: 1 });
 
 const Invoice = mongoose.model("Invoice", invoiceSchema);
 

@@ -12,9 +12,9 @@ const socialWorkerProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        unique: true // one-to-one relationship with User
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
     },
 
     license_number: {
@@ -79,6 +79,11 @@ socialWorkerProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+socialWorkerProfileSchema.index({ user_id: 1 }, { unique: true });
+socialWorkerProfileSchema.index({ organization_id: 1 });
+socialWorkerProfileSchema.index({ license_type: 1 });
 
 const SocialWorkerProfile = mongoose.model("SocialWorkerProfile", socialWorkerProfileSchema);
 

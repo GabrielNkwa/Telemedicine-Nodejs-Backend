@@ -12,9 +12,9 @@ const patientProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        unique: true // one-to-one relationship with User
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
     },
 
     blood_group: {
@@ -24,12 +24,12 @@ const patientProfileSchema = new mongoose.Schema({
     },
 
     height_cm: {
-        type: Number,
+        type: Number, // DECIMAL(5,2) equivalent
         default: null
     },
 
     weight_kg: {
-        type: Number,
+        type: Number, // DECIMAL(5,2) equivalent
         default: null
     },
 
@@ -125,6 +125,11 @@ patientProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+patientProfileSchema.index({ user_id: 1 }, { unique: true });
+patientProfileSchema.index({ primary_doctor_id: 1 });
+patientProfileSchema.index({ preferred_pharmacy_id: 1 });
 
 const PatientProfile = mongoose.model("PatientProfile", patientProfileSchema);
 

@@ -12,7 +12,7 @@ const paymentMethodSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
@@ -87,6 +87,11 @@ paymentMethodSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+paymentMethodSchema.index({ user_id: 1 });
+paymentMethodSchema.index({ is_default: 1 });
+paymentMethodSchema.index({ is_active: 1 });
 
 const PaymentMethod = mongoose.model("PaymentMethod", paymentMethodSchema);
 

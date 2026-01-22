@@ -12,34 +12,26 @@ const organizationMemberSchema = new mongoose.Schema({
 
     organization_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
+        ref: "Organization", // foreign key reference to Organization model
         required: true,
         index: true
     },
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
 
     role_in_organization: {
         type: String,
-        enum: [
-            "owner",
-            "admin",
-            "doctor",
-            "nurse",
-            "pharmacist",
-            "staff",
-            "billing_manager"
-        ],
+        enum: ["owner", "admin", "doctor", "nurse", "pharmacist", "staff", "billing_manager"],
         required: true
     },
 
     permissions: {
-        type: [String], // granular permissions stored as array of strings
+        type: [String], // Array of granular permissions
         default: []
     },
 
@@ -83,6 +75,11 @@ organizationMemberSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+organizationMemberSchema.index({ organization_id: 1 });
+organizationMemberSchema.index({ user_id: 1 });
+organizationMemberSchema.index({ status: 1 });
 
 // Composite indexes
 organizationMemberSchema.index({ organization_id: 1, user_id: 1 });

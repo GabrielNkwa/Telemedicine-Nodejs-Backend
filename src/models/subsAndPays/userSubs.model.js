@@ -12,14 +12,14 @@ const userSubscriptionSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
 
     tier_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "SubscriptionTier",
+        ref: "SubscriptionTier", // foreign key reference to SubscriptionTier model
         required: true,
         index: true
     },
@@ -90,6 +90,12 @@ userSubscriptionSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+userSubscriptionSchema.index({ user_id: 1 });
+userSubscriptionSchema.index({ tier_id: 1 });
+userSubscriptionSchema.index({ status: 1 });
+userSubscriptionSchema.index({ next_billing_date: 1 });
 
 const UserSubscription = mongoose.model("UserSubscription", userSubscriptionSchema);
 

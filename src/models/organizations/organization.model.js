@@ -43,8 +43,8 @@ const organizationSchema = new mongoose.Schema({
     registration_number: {
         type: String,
         maxlength: 100,
-        required: true,
-        unique: true
+        unique: true,
+        required: true
     },
 
     tax_id: {
@@ -113,18 +113,18 @@ const organizationSchema = new mongoose.Schema({
     },
 
     coordinates_lat: {
-        type: Number,
+        type: Number, // DECIMAL(10,8) equivalent
         default: null
     },
 
     coordinates_lng: {
-        type: Number,
+        type: Number, // DECIMAL(11,8) equivalent
         default: null
     },
 
     operating_hours: {
-        type: Object, // flexible JSON structure
-        default: {}
+        type: [String], // structured JSON simplified as array
+        default: []
     },
 
     is_verified: {
@@ -191,7 +191,17 @@ organizationSchema.pre("save", function(next) {
     next();
 });
 
-// Compound spatial index for coordinates
+// Indexes
+organizationSchema.index({ registration_number: 1 }, { unique: true });
+organizationSchema.index({ organization_type: 1 });
+organizationSchema.index({ parent_organization_id: 1 });
+organizationSchema.index({ location_city: 1 });
+organizationSchema.index({ location_state: 1 });
+organizationSchema.index({ location_country: 1 });
+organizationSchema.index({ is_verified: 1 });
+organizationSchema.index({ subscription_status: 1 });
+
+// Geospatial index for coordinates
 organizationSchema.index({ coordinates_lat: 1, coordinates_lng: 1 });
 
 const Organization = mongoose.model("Organization", organizationSchema);

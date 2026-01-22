@@ -12,8 +12,8 @@ const userRoleSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        required: true,
         ref: "User", // foreign key reference to User model
+        required: true,
         index: true
     },
 
@@ -84,8 +84,14 @@ userRoleSchema.pre("save", function(next) {
     next();
 });
 
+// Indexes
+userRoleSchema.index({ user_id: 1 });
+userRoleSchema.index({ role_type: 1 });
+userRoleSchema.index({ organization_id: 1 });
+userRoleSchema.index({ role_status: 1 });
+
 // Composite index on (user_id, role_type)
-userRoleSchema.index({ user_id: 1, role_type: 1 }, { unique: false });
+userRoleSchema.index({ user_id: 1, role_type: 1 });
 
 const UserRole = mongoose.model("UserRole", userRoleSchema);
 
