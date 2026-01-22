@@ -4,14 +4,7 @@ import Fastify from "fastify";
 import connectToDB from "./src/database/db.js"
 import jwtPlugin from './src/plugins/jwt.js';
 import bcryptPlugin from './src/plugins/bcrypt.js';
-import authRoutes from './src/routes/users/auth.js';
-import userProfileRoutes from './src/routes/users/userProfile.js';
-import userRoleRoutes from './src/routes/users/userRole.js';
-import adminProfileRoutes from './src/routes/users/adminProfile.js';
-
-
-
-
+import authRoutes from './src/routes/users/user.route.js';
 
 
 
@@ -20,11 +13,9 @@ const app = Fastify();
 
 await app.register(jwtPlugin);
 await app.register(bcryptPlugin);
-await app.register(authRoutes);
-await app.register(userProfileRoutes);
-await app.register(userRoleRoutes);
-await app.register(adminProfileRoutes);
 
+
+app.register(authRoutes, { prefix: '/api' });
 
 
 // server port

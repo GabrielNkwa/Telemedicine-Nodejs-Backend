@@ -1,0 +1,61 @@
+import User from '../models/users/user.model.js';
+
+export const register = async (request, reply) => {
+  try {
+    const { email, phone_number, password } = request.body;
+
+    if (!email || !password) {
+      return reply.code(400).send({ error: 'Email and password required' });
+    }
+
+    const existingUser = await User.findOne({ $or: [{ email }, { phone_number }] });
+    if (existingUser) {
+      return reply.code(409).send({ error: 'User already exists' });
+    }
+
+    // Use bcrypt from Fastify plugins
+    const password_hash = await request.server.bcrypt.hash(password);
+
+    const user = await User.create({
+      email,
+      phone_number,
+      password_hash,
+      account_status: 'pending_verification'
+    });
+
+    reply.code(201).send({ message: 'User registered', user });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: 'Internal Server Error' });
+  }
+};
+
+export const login = async (request, reply) => {
+  try {
+    const { email, password } = request.body;
+
+    if (!email || !password) {
+      return reply.code(400).send({ error: 'Email and password required' });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) return reply.code(401).send({ error: 'Invalid credentials' });
+    if (user.account_status !== 'active') return reply.code(403).send({ error: 'Account not active' });
+
+    // Use bcrypt from Fastify plugins
+    const valid = await request.server.bcrypt.compare(password, user.password_hash);
+    if (!valid) return reply.code(401).send({ error: 'Invalid credentials' });
+
+    // Update last login
+    user.last_login_at = new Date();
+    await user.save();
+
+    // Sign JWT using Fastify plugin
+    const token = request.server.jwt.sign({ user_id: user._id.toString(), email: user.email });
+
+    reply.send({ token, user });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: 'Internal Server Error' });
+  }
+};

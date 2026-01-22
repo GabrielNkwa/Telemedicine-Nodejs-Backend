@@ -85,7 +85,6 @@ const userSchema = new mongoose.Schema({
 // Middleware to update `updated_at` automatically
 userSchema.pre("save", function(next) {
     this.updated_at = Date.now();
-    next();
 });
 
 // Remove password_hash from JSON output
