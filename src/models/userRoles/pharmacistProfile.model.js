@@ -12,16 +12,16 @@ const pharmacistProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        unique: true // one-to-one relationship with User
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
     },
 
     license_number: {
         type: String,
         maxlength: 100,
-        required: true,
-        unique: true
+        unique: true,
+        required: true
     },
 
     license_expiry_date: {
@@ -31,9 +31,9 @@ const pharmacistProfileSchema = new mongoose.Schema({
 
     pharmacy_organization_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
-        default: null,
-        index: true
+        ref: "Organization", // foreign key reference to Organization model
+        index: true,
+        required: true
     },
 
     specializations: {
@@ -78,6 +78,11 @@ pharmacistProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+pharmacistProfileSchema.index({ user_id: 1 }, { unique: true });
+pharmacistProfileSchema.index({ license_number: 1 }, { unique: true });
+pharmacistProfileSchema.index({ pharmacy_organization_id: 1 });
 
 const PharmacistProfile = mongoose.model("PharmacistProfile", pharmacistProfileSchema);
 

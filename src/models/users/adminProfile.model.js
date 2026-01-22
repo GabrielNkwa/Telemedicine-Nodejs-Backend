@@ -12,9 +12,9 @@ const adminProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        unique: true // one-to-one relationship with User
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
     },
 
     admin_level: {
@@ -26,13 +26,13 @@ const adminProfileSchema = new mongoose.Schema({
 
     organization_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
+        ref: "Organization", // foreign key reference to Organization model
         default: null,
         index: true
     },
 
     permissions: {
-        type: [String], // granular permissions stored as array of strings
+        type: [String], // Array of granular permissions
         required: true
     },
 
@@ -53,6 +53,11 @@ adminProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+adminProfileSchema.index({ user_id: 1 }, { unique: true });
+adminProfileSchema.index({ admin_level: 1 });
+adminProfileSchema.index({ organization_id: 1 });
 
 const AdminProfile = mongoose.model("AdminProfile", adminProfileSchema);
 

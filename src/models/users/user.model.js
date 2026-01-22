@@ -22,7 +22,8 @@ const userSchema = new mongoose.Schema({
         type: String,
         maxlength: 20,
         unique: true,
-        index: true
+        index: true,
+        default: null
     },
 
     password_hash: {
@@ -43,12 +44,7 @@ const userSchema = new mongoose.Schema({
 
     account_status: {
         type: String,
-        enum: [
-            "active",
-            "suspended",
-            "deactivated",
-            "pending_verification"
-        ],
+        enum: ["active", "suspended", "deactivated", "pending_verification"],
         required: true,
         index: true,
         default: "pending_verification"
@@ -80,9 +76,9 @@ const userSchema = new mongoose.Schema({
         default: 0
     }
 
-}, { timestamps: false }); // we already define created_at & updated_at manually
+}, { timestamps: false }); // explicit created_at & updated_at fields
 
-// Middleware to update `updated_at` automatically
+// Middleware to auto-update `updated_at`
 userSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
@@ -95,6 +91,12 @@ userSchema.set("toJSON", {
         return ret;
     }
 });
+
+// Indexes
+userSchema.index({ email: 1 }, { unique: true });
+userSchema.index({ phone_number: 1 }, { unique: true });
+userSchema.index({ account_status: 1 });
+userSchema.index({ created_at: 1 });
 
 const User = mongoose.model("User", userSchema);
 

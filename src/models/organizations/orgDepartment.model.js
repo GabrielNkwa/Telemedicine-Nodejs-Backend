@@ -12,7 +12,7 @@ const organizationDepartmentSchema = new mongoose.Schema({
 
     organization_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
+        ref: "Organization", // foreign key reference to Organization model
         required: true,
         index: true
     },
@@ -40,7 +40,7 @@ const organizationDepartmentSchema = new mongoose.Schema({
 
     head_of_department: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "User", // foreign key reference to User model
         default: null,
         index: true
     },
@@ -79,6 +79,11 @@ organizationDepartmentSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+organizationDepartmentSchema.index({ organization_id: 1 });
+organizationDepartmentSchema.index({ department_type: 1 });
+organizationDepartmentSchema.index({ head_of_department: 1 });
 
 const OrganizationDepartment = mongoose.model("OrganizationDepartment", organizationDepartmentSchema);
 

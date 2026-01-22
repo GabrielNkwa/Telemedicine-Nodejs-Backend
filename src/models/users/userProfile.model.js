@@ -12,9 +12,9 @@ const userProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        required: true,
+        ref: "User", // foreign key reference to User model
         unique: true,
-        ref: "User" // foreign key reference to User model
+        required: true
     },
 
     first_name: {
@@ -46,8 +46,8 @@ const userProfileSchema = new mongoose.Schema({
         default: null
     },
 
-    profile_photo: {
-         url: { 
+    profile_photo_url: {
+        url: { 
             type: String, 
             default: "", 
         }, 
@@ -122,6 +122,11 @@ userProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+userProfileSchema.index({ user_id: 1 }, { unique: true });
+userProfileSchema.index({ location_country: 1 });
+userProfileSchema.index({ location_city: 1 });
 
 const UserProfile = mongoose.model("UserProfile", userProfileSchema);
 

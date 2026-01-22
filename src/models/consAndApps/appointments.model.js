@@ -12,14 +12,14 @@ const appointmentSchema = new mongoose.Schema({
 
     patient_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "PatientProfile",
+        ref: "PatientProfile", // foreign key reference to PatientProfile model
         required: true,
         index: true
     },
 
     provider_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
@@ -139,13 +139,21 @@ const appointmentSchema = new mongoose.Schema({
         default: Date.now
     }
 
-}, { timestamps: false });
+}, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
 appointmentSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+appointmentSchema.index({ patient_id: 1 });
+appointmentSchema.index({ provider_id: 1 });
+appointmentSchema.index({ organization_id: 1 });
+appointmentSchema.index({ status: 1 });
+appointmentSchema.index({ scheduled_start_time: 1 });
+appointmentSchema.index({ appointment_type: 1 });
 
 // Composite indexes
 appointmentSchema.index({ provider_id: 1, scheduled_start_time: 1 });

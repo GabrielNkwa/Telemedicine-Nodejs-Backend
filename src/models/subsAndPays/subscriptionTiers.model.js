@@ -24,12 +24,12 @@ const subscriptionTierSchema = new mongoose.Schema({
     },
 
     price_monthly: {
-        type: Number,
+        type: Number, // DECIMAL(10,2) equivalent
         required: true
     },
 
     price_annual: {
-        type: Number,
+        type: Number, // DECIMAL(10,2) equivalent
         required: true
     },
 
@@ -40,7 +40,7 @@ const subscriptionTierSchema = new mongoose.Schema({
     },
 
     features: {
-        type: [String], // array of included features
+        type: [String], // Array of included features
         required: true
     },
 
@@ -103,6 +103,10 @@ subscriptionTierSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+subscriptionTierSchema.index({ tier_type: 1 });
+subscriptionTierSchema.index({ is_active: 1 });
 
 const SubscriptionTier = mongoose.model("SubscriptionTier", subscriptionTierSchema);
 

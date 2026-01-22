@@ -12,16 +12,16 @@ const counselorProfileSchema = new mongoose.Schema({
 
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true,
-        unique: true // one-to-one relationship with User
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
     },
 
     license_number: {
         type: String,
         maxlength: 100,
-        required: true,
-        unique: true
+        unique: true,
+        required: true
     },
 
     license_type: {
@@ -57,7 +57,7 @@ const counselorProfileSchema = new mongoose.Schema({
     },
 
     consultation_fee: {
-        type: Number,
+        type: Number, // DECIMAL(10,2) equivalent
         required: true
     },
 
@@ -94,6 +94,12 @@ counselorProfileSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
+
+// Indexes
+counselorProfileSchema.index({ user_id: 1 }, { unique: true });
+counselorProfileSchema.index({ license_number: 1 }, { unique: true });
+counselorProfileSchema.index({ license_type: 1 });
+counselorProfileSchema.index({ credentials_verified: 1 });
 
 const CounselorProfile = mongoose.model("CounselorProfile", counselorProfileSchema);
 
