@@ -22,12 +22,6 @@ app.register(authRoutes, { prefix: '/api' });
 const port = config.PORT || 3000;
 
 
-// Example route
-app.get("/", async (req, reply) => {
-  return "Hello World!";
-});
-
-
 // start server and database
 const start = async () => {
   try {

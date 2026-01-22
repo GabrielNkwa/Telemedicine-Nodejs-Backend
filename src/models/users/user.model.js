@@ -91,12 +91,6 @@ userSchema.set("toJSON", {
     }
 });
 
-// Indexes
-userSchema.index({ email: 1 }, { unique: true });
-userSchema.index({ phone_number: 1 }, { unique: true });
-userSchema.index({ account_status: 1 });
-userSchema.index({ created_at: 1 });
-
 const User = mongoose.model("User", userSchema);
 
 export default User;

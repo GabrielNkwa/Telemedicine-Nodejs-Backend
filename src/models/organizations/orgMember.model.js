@@ -77,7 +77,7 @@ organizationMemberSchema.pre("save", function(next) {
 });
 
 // Indexes
-organizationMemberSchema.index({ organization_id: 1 });
+// organizationMemberSchema.index({ organization_id: 1 });
 organizationMemberSchema.index({ user_id: 1 });
 organizationMemberSchema.index({ status: 1 });
 

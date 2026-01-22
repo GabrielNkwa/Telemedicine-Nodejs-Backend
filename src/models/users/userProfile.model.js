@@ -123,10 +123,6 @@ userProfileSchema.pre("save", function(next) {
     next();
 });
 
-// Indexes
-userProfileSchema.index({ user_id: 1 }, { unique: true });
-userProfileSchema.index({ location_country: 1 });
-userProfileSchema.index({ location_city: 1 });
 
 const UserProfile = mongoose.model("UserProfile", userProfileSchema);
 

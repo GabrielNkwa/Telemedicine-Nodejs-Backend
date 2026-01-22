@@ -54,10 +54,7 @@ adminProfileSchema.pre("save", function(next) {
     next();
 });
 
-// Indexes
-adminProfileSchema.index({ user_id: 1 }, { unique: true });
-adminProfileSchema.index({ admin_level: 1 });
-adminProfileSchema.index({ organization_id: 1 });
+
 
 const AdminProfile = mongoose.model("AdminProfile", adminProfileSchema);
 
