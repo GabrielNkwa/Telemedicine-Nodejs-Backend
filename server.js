@@ -1,21 +1,41 @@
 // server.js
-import "dotenv/config";
+import config from  './src/utils/config.js';
 import Fastify from "fastify";
 import connectToDB from "./src/database/db.js"
+import jwtPlugin from './src/plugins/jwt.js';
+import bcryptPlugin from './src/plugins/bcrypt.js';
+import authRoutes from './src/routes/users/auth.js';
+import userProfileRoutes from './src/routes/users/userProfile.js';
+import userRoleRoutes from './src/routes/users/userRole.js';
+import adminProfileRoutes from './src/routes/users/adminProfile.js';
+
+
+
+
+
+
 
 // create fastify app
-const app = Fastify({
-  logger: true 
-});
+const app = Fastify();
+
+await app.register(jwtPlugin);
+await app.register(bcryptPlugin);
+await app.register(authRoutes);
+await app.register(userProfileRoutes);
+await app.register(userRoleRoutes);
+await app.register(adminProfileRoutes);
+
+
 
 // server port
-const port = process.env.PORT || 3000;
+const port = config.PORT || 3000;
 
 
 // Example route
 app.get("/", async (req, reply) => {
   return "Hello World!";
 });
+
 
 // start server and database
 const start = async () => {
