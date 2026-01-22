@@ -1,0 +1,101 @@
+import mongoose from "mongoose";
+import { v4 as uuidv4 } from "uuid";
+
+const userSchema = new mongoose.Schema({
+    user_id: {
+        type: String,
+        default: uuidv4,   // auto-generate UUID
+        unique: true,
+        index: true,
+        required: true
+    },
+
+    email: {
+        type: String,
+        maxlength: 255,
+        required: true,
+        unique: true,
+        index: true
+    },
+
+    phone_number: {
+        type: String,
+        maxlength: 20,
+        unique: true,
+        index: true
+    },
+
+    password_hash: {
+        type: String,
+        maxlength: 255,
+        required: true
+    },
+
+    is_email_verified: {
+        type: Boolean,
+        default: false
+    },
+
+    is_phone_verified: {
+        type: Boolean,
+        default: false
+    },
+
+    account_status: {
+        type: String,
+        enum: [
+            "active",
+            "suspended",
+            "deactivated",
+            "pending_verification"
+        ],
+        required: true,
+        index: true,
+        default: "pending_verification"
+    },
+
+    created_at: {
+        type: Date,
+        default: Date.now,
+        index: true
+    },
+
+    updated_at: {
+        type: Date,
+        default: Date.now
+    },
+
+    last_login_at: {
+        type: Date,
+        default: null
+    },
+
+    profile_completed: {
+        type: Boolean,
+        default: false
+    },
+
+    onboarding_step: {
+        type: Number,
+        default: 0
+    }
+
+}, { timestamps: false }); // we already define created_at & updated_at manually
+
+// Middleware to update `updated_at` automatically
+userSchema.pre("save", function(next) {
+    this.updated_at = Date.now();
+    next();
+});
+
+// Remove password_hash from JSON output
+userSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.password_hash;
+        return ret;
+    }
+});
+
+const User = mongoose.model("User", userSchema);
+
+export default User;

@@ -1,90 +1,86 @@
 import mongoose from "mongoose";
+import { v4 as uuidv4 } from "uuid";
 
 const patientProfileSchema = new mongoose.Schema({
+    patient_profile_id: {
+        type: String,
+        default: uuidv4,   // auto-generate UUID
+        unique: true,
+        index: true,
+        required: true
+    },
+
     user_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
-        required: true
+        required: true,
+        unique: true // one-to-one relationship with User
     },
 
     blood_group: {
         type: String,
-        enum: [
-            "A+", "A-", 
-            "B+", "B-", 
-            "O+", "O-", 
-            "AB=", "AB-"
-        ],
-        default: ""
+        enum: ["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"],
+        default: null
     },
 
     height_cm: {
         type: Number,
-        default: "",
-        min: 0,          // no negative weights
-        max: 999.99,     // fits DECIMAL(5,2) range
-        set: v => Math.round(v * 100) / 100 // rounds to 2 decimal places
+        default: null
     },
 
     weight_kg: {
         type: Number,
-        default: "",
-        min: 0,          // no negative weights
-        max: 999.99,     // fits DECIMAL(5,2) range
-        set: v => Math.round(v * 100) / 100 // rounds to 2 decimal places
+        default: null
     },
 
     emergency_contact_name: {
         type: String,
         maxlength: 200,
-        default: ""
+        default: null
     },
 
     emergency_contact_phone: {
         type: String,
         maxlength: 20,
-        default: "",
+        default: null
     },
 
     emergency_contact_relationship: {
         type: String,
         maxlength: 50,
-        default: ""
+        default: null
     },
 
     insurance_provider: {
         type: String,
-        default: ""
+        maxlength: 200,
+        default: null
     },
 
     insurance_policy_number: {
         type: String,
         maxlength: 100,
-        default: ""
+        default: null
     },
 
     insurance_group_number: {
         type: String,
         maxlength: 100,
-        default: ""
+        default: null
     },
 
     preferred_pharmacy_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Organization",
-        required: true
+        default: null,
+        index: true
     },
 
     primary_doctor_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: true
-    },
-
-    doctor_profile_id: {
-        type: mongoose.Schema.Types.ObjectId,
         ref: "DoctorProfile",
-        required: true
+        default: null,
+        index: true
     },
 
     allergies: {
@@ -104,17 +100,32 @@ const patientProfileSchema = new mongoose.Schema({
 
     medical_history_summary: {
         type: String,
-        default: ""
+        default: null
     },
 
     family_medical_history: {
-        type: String,
-        default: ""
+        type: [String],
+        default: []
     },
 
-}, {timestamps: true})
+    created_at: {
+        type: Date,
+        default: Date.now
+    },
 
-const patientProfile = mongoose.model("patientProfile", patientProfileSchema)
+    updated_at: {
+        type: Date,
+        default: Date.now
+    }
 
-export default patientProfile
+}, { timestamps: false }); // explicit created_at & updated_at fields
 
+// Middleware to auto-update `updated_at`
+patientProfileSchema.pre("save", function(next) {
+    this.updated_at = Date.now();
+    next();
+});
+
+const PatientProfile = mongoose.model("PatientProfile", patientProfileSchema);
+
+export default PatientProfile;
