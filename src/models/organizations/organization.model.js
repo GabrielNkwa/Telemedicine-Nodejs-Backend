@@ -71,8 +71,14 @@ const organizationSchema = new mongoose.Schema({
     },
 
     logo_url: {
-        type: String,
-        default: null
+        url: { 
+            type: String, 
+            default: "", 
+        }, 
+        publicId: { 
+            type: String, 
+            default: "",  
+        }
     },
 
     description: {
@@ -191,15 +197,6 @@ organizationSchema.pre("save", function(next) {
     next();
 });
 
-// Indexes
-organizationSchema.index({ registration_number: 1 }, { unique: true });
-organizationSchema.index({ organization_type: 1 });
-organizationSchema.index({ parent_organization_id: 1 });
-organizationSchema.index({ location_city: 1 });
-organizationSchema.index({ location_state: 1 });
-organizationSchema.index({ location_country: 1 });
-organizationSchema.index({ is_verified: 1 });
-organizationSchema.index({ subscription_status: 1 });
 
 // Geospatial index for coordinates
 organizationSchema.index({ coordinates_lat: 1, coordinates_lng: 1 });

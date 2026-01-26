@@ -1,11 +1,12 @@
 // server.js
+import 'dotenv/config';
 import config from  './src/utils/config.js';
 import Fastify from "fastify";
 import connectToDB from "./src/database/db.js"
 import jwtPlugin from './src/plugins/jwt.js';
 import bcryptPlugin from './src/plugins/bcrypt.js';
 import authRoutes from './src/routes/users/user.route.js';
-
+import organizationRoutes from './src/routes/organizations/organization.route.js';
 
 
 // create fastify app
@@ -16,6 +17,7 @@ await app.register(bcryptPlugin);
 
 
 app.register(authRoutes, { prefix: '/api' });
+app.register(organizationRoutes, { prefix: "/api" });
 
 
 // server port
