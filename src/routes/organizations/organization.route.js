@@ -11,8 +11,6 @@ import { createOrganizationSchema } from "../../schemas/organization.schema.js";
 
 
 async function organizationRoutes(fastify, options) {
-    fastify.register(import("@fastify/multipart")); // enable file uploads
-    
     fastify.post(
         "/organization/create", { 
             preHandler: [
