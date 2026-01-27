@@ -12,7 +12,7 @@ import fastifyJwt from "@fastify/jwt";
 import jwt from "jsonwebtoken";
 
 // Import your new modular communication service
-import { initRealtimeComm } from './src/services/comm.js';
+import { initRealtimeComm } from './src/controllers/comms/comm.js';
 
 const app = Fastify({ logger: true });
 const JWT_SECRET = process.env.JWT_SECRET;
