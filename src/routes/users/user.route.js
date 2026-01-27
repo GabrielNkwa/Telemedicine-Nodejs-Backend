@@ -1,8 +1,8 @@
 import fp from 'fastify-plugin';
-import * as authController from '../../controllers/user.controller.js';
-import * as userProfileController from '../../controllers/userProfile.controller.js';
-import * as userRoleController from '../../controllers/userRole.controller.js';
-import * as adminProfileController from '../../controllers/adminProfile.controller.js';
+import * as authController from '../../controllers/user/user.controller.js';
+import * as userProfileController from '../../controllers/user/userProfile.controller.js';
+import * as userRoleController from '../../controllers/user/userRole.controller.js';
+import * as adminProfileController from '../../controllers/user/adminProfile.controller.js';
 
 export default fp(async (fastify) => {
   // ---------------------
