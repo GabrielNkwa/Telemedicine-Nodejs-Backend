@@ -1,9 +1,9 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import Message from '../models/messages.model.js'; // [cite: 23]
-import Conversation from '../models/conversations.model.js'; // [cite: 8]
-import ConversationParticipant from '../models/conversationsParts.model.js'; // [cite: 14]
-import Notification from '../models/notifications.model.js'; // [cite: 32]
+import Message from '../../models/msgAndComs/messages.model.js'; // [cite: 23]
+import Conversation from '../../models/msgAndComs/conversations.model.js'; // [cite: 8]
+import ConversationParticipant from '../../models/msgAndComs/conversationsParts.model.js'; // [cite: 14]
+import Notification from '../../models/msgAndComs/notifications.model.js'; // [cite: 32]
 
 const JWT_SECRET = process.env.JWT_SECRET;
 

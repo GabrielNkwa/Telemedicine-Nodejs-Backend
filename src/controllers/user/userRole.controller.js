@@ -1,4 +1,4 @@
-import UserRole from '../models/users/userRole.model.js';
+import UserRole from '../../models/users/userRole.model.js';
 
 export const assignRole = async (request, reply) => {
   try {

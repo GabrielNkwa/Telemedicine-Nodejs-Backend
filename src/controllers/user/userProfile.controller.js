@@ -1,6 +1,6 @@
-import UserProfile from '../models/users/userProfile.model.js';
-import User from '../models/users/user.model.js';
-import uploadToCloudinary from "../helpers/cloudinary.helper.js"
+import UserProfile from '../../models/users/userProfile.model.js';
+import User from '../../models/users/user.model.js';
+import uploadToCloudinary from "../../helpers/cloudinary.helper.js"
 import fs from "fs"
 
 export const upsertProfile = async (request, reply) => {

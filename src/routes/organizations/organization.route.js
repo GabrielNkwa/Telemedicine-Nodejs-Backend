@@ -5,7 +5,7 @@ import {
   getOrganizationById,
   updateOrganization,
   deleteOrganization
-} from "../../controllers/organization.controller.js";
+} from "../../controllers/organization/organization.controller.js";
 import { createOrganizationSchema } from "../../schemas/organization.schema.js";
 
 

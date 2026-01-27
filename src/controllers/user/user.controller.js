@@ -1,4 +1,4 @@
-import User from '../models/users/user.model.js';
+import User from '../../models/users/user.model.js';
 import jwt from "jsonwebtoken"
 
 export const register = async (request, reply) => {

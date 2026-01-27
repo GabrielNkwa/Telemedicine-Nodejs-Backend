@@ -1,4 +1,4 @@
-import AdminProfile from '../models/users/adminProfile.model.js';
+import AdminProfile from '../../models/users/adminProfile.model.js';
 
 export const upsertAdminProfile = async (request, reply) => {
   try {

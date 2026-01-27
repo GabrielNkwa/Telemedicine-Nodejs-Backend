@@ -26,8 +26,8 @@
 
 
 // controllers/organization.controller.js
-import Organization from "../models/organizations/organization.model.js";
-import uploadToCloudinary from "../helpers/cloudinary.helper.js"
+import Organization from "../../models/organizations/organization.model.js";
+import uploadToCloudinary from "../../helpers/cloudinary.helper.js"
 
 
 export const createOrganization = async (req, reply) => {
