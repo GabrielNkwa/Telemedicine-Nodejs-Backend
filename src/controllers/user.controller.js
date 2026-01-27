@@ -1,4 +1,5 @@
 import User from '../models/users/user.model.js';
+import jwt from "jsonwebtoken"
 
 export const register = async (request, reply) => {
   try {
@@ -53,9 +54,63 @@ export const login = async (request, reply) => {
     // Sign JWT using Fastify plugin
     const token = request.server.jwt.sign({ user_id: user._id.toString(), email: user.email });
 
-    reply.send({ token, user });
+    reply
+      .setCookie("token", token, {
+        httpOnly: true,       // cannot be accessed via JS in browser
+        secure: process.env.NODE_ENV === "production",  // only sent over HTTPS
+        path: "/",            // cookie available across the app
+        maxAge: 60 * 60 * 24  // 1 day in seconds
+      })
+      .send({ 
+        message: "Login successful", 
+        user 
+      });
+
   } catch (err) {
     console.error(err);
     reply.code(500).send({ error: 'Internal Server Error' });
   }
 };
+
+export const logoutUser = async (request, reply) => {
+  try {
+    const token = request.cookies.token;
+
+    if (!token) {
+      return reply.code(400).send({ 
+        success: false, 
+        message: "No active token found" 
+      });
+    }
+      
+    // verification step
+    try {
+      jwt.verify(token, process.env.JWT_SECRET);
+
+      // ✅ Clear the cookie
+      reply.clearCookie("token", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production", // only over HTTPS
+        path: "/",    // cookie path scope
+      });
+
+      reply.code(200).send({
+        success: true,
+        message: "Logout successfully"
+      });
+
+    } catch (error) {
+
+      return reply.code(400).send({ 
+        success: false, 
+        message: error 
+      });
+    }
+
+  } catch (error) {
+    console.error(error);
+    reply.code(500).send({ success: false, message: "Something went wrong" });
+  }
+};
+
+

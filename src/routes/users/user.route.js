@@ -11,6 +11,14 @@ export default fp(async (fastify) => {
   fastify.post('/register', authController.register);
   fastify.post('/login', authController.login);
 
+  // ✅ Logout route (must be authenticated)
+  fastify.post('/logout', { 
+    preHandler: [
+      fastify.authenticate
+    ] 
+  }, authController.logoutUser );
+
+
   // ---------------------
   // User Profile Routes
   // ---------------------

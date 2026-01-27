@@ -3,21 +3,66 @@ import 'dotenv/config';
 import config from './src/utils/config.js';
 import Fastify from "fastify";
 import connectToDB from "./src/database/db.js";
-import jwtPlugin from './src/plugins/jwt.js';
+import User from "./src/models/users/user.model.js";
 import bcryptPlugin from './src/plugins/bcrypt.js';
 import authRoutes from './src/routes/users/user.route.js';
 import organizationRoutes from './src/routes/organizations/organization.route.js';
 import multipart from "@fastify/multipart";
-
+import fastifyCookie from "@fastify/cookie";
+import fastifyJwt from "@fastify/jwt";
+import jwt from "jsonwebtoken"
 
 // create fastify app with logger enabled
 const app = Fastify({ logger: true });
-
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // Register plugins
-await app.register(jwtPlugin);
+await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
 await app.register(bcryptPlugin);
 await app.register(multipart);
+await app.register(fastifyCookie, {
+  secret: process.env.JWT_SECRET,
+  hook: "onRequest"
+});
+
+//fastify.authenticate method
+
+app.decorate("authenticate", async function (request, reply) {
+  try {
+    const token = request.cookies.token;
+
+    if (!token) {
+      return reply.code(401).send({
+        success: false,
+        message: "Unauthorized: No token provided"
+      });
+    }
+
+    // verify JWT
+    const decodedToken = jwt.verify(token, JWT_SECRET);
+    // find user in DB
+    const user = await User.findById(decodedToken.user_id).select("-password_hash");
+    
+    if (!user) {
+      return reply.code(404).send({
+        success: false,
+        message: "Invalid or expired token"
+      });
+    }
+
+    // attach user to request
+    request.user = user;
+    
+    // continue to route handler
+  } catch (error) {
+    return reply.code(500).send({
+      success: false,
+      message: `Error: ${error.message}`
+    });
+  }
+});
+
+
 
 // Register routes
 app.register(authRoutes, { prefix: '/api' });

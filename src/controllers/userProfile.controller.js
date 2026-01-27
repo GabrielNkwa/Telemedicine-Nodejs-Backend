@@ -1,12 +1,14 @@
 import UserProfile from '../models/users/userProfile.model.js';
 import User from '../models/users/user.model.js';
+import uploadToCloudinary from "../helpers/cloudinary.helper.js"
+import fs from "fs"
 
 export const upsertProfile = async (request, reply) => {
   try {
     const userId = request.user.user_id;
 
     const allowedFields = [
-      'first_name','last_name','middle_name','date_of_birth','gender','profile_photo',
+      'first_name','last_name','middle_name','date_of_birth','gender',
       'bio','location_country','location_state','location_city','location_address',
       'postal_code','preferred_language','timezone'
     ];
@@ -15,6 +17,14 @@ export const upsertProfile = async (request, reply) => {
     allowedFields.forEach(f => {
       if (request.body[f] !== undefined) updateData[f] = request.body[f];
     });
+
+    //save profile photo to cloudinary and get the url and publicId in return
+    if (request.file) {
+      const { url, publicId } = await uploadToCloudinary(request.file.path);
+      updateData.profile_photo_url = { url, publicId };
+
+      fs.unlinkSync(request.file.path);
+    }
 
     if (!updateData.first_name || !updateData.last_name)
       return reply.code(400).send({ error: 'first_name and last_name required' });
