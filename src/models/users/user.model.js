@@ -74,6 +74,12 @@ const userSchema = new mongoose.Schema({
     onboarding_step: {
         type: Number,
         default: 0
+    },
+
+    verification_token: {
+        type: String,
+        default: null,
+        index: true
     }
 
 }, { timestamps: false }); // explicit created_at & updated_at fields

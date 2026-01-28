@@ -11,6 +11,7 @@ import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
 import jwt from "jsonwebtoken"
+import emailRoutes from './src/routes/email/email.routes.js';
 
 // create fastify app with logger enabled
 const app = Fastify({ logger: true });
@@ -65,7 +66,8 @@ app.decorate("authenticate", async function (request, reply) {
 
 
 // Register routes
-app.register(authRoutes, { prefix: '/api' });
+app.register(authRoutes, { prefix: "/api" });
+app.register(emailRoutes, {prefix: "/api"});
 app.register(organizationRoutes, { prefix: "/api" });
 
 // Add request/response logging hooks

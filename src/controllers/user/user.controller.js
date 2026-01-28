@@ -1,35 +1,74 @@
 import User from '../../models/users/user.model.js';
 import jwt from "jsonwebtoken"
+import nodemailer from "nodemailer";
 
 export const register = async (request, reply) => {
   try {
-    const { email, phone_number, password } = request.body;
+    const { email, phone_number, password, is_vendor, is_customer } = request.body;
 
     if (!email || !password) {
-      return reply.code(400).send({ error: 'Email and password required' });
+      return reply.code(400).send({ error: "Email and password required" });
     }
 
     const existingUser = await User.findOne({ $or: [{ email }, { phone_number }] });
     if (existingUser) {
-      return reply.code(409).send({ error: 'User already exists' });
+      return reply.code(409).send({ error: "User already exists" });
     }
 
-    // Use bcrypt from Fastify plugins
     const password_hash = await request.server.bcrypt.hash(password);
 
     const user = await User.create({
       email,
       phone_number,
       password_hash,
-      account_status: 'pending_verification'
+      account_status: "pending_verification"
     });
 
-    reply.code(201).send({ message: 'User registered', user });
+    // Generate verification token
+    const token = jwt.sign(
+      { user_id: user._id.toString() },
+      process.env.JWT_SECRET,
+      { expiresIn: "1d" }
+    );
+
+    console.log("====================== VERIFICATION TOKEN ===================")
+    console.log(token)
+    console.log("====================== VERIFICATION TOKEN ===================")
+    
+
+    user.verification_token = token;
+    await user.save();
+
+    const verificationLink = `${process.env.APP_URL}/api/verify-email?token=${token}`;
+
+    // Send email
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: "587",
+      secure: false,
+      service: "gmail",
+      auth: {
+        user: process.env.EMAIL_HOST_USERNAME,
+        pass: process.env.EMAIL_HOST_PASSWORD
+      }
+    });
+
+    await transporter.sendMail({
+      from: process.env.EMAIL_HOST_USERNAME,
+      to: user.email,
+      subject: "Verify your Email",
+      html: `<p>Hi, please verify your email by clicking <a href="${verificationLink}">here</a>.</p>`
+    }).then(() => {
+      console.log(`Verification mail sent to ${user.email}`)
+    });
+
+    reply.code(201).send({ message: "User registered. Please check your email to verify." });
   } catch (err) {
     console.error(err);
-    reply.code(500).send({ error: 'Internal Server Error' });
+    reply.code(500).send({ error: "Internal Server Error" });
   }
 };
+
 
 export const login = async (request, reply) => {
   try {
