@@ -31,11 +31,6 @@ export const register = async (request, reply) => {
       { expiresIn: "1d" }
     );
 
-    console.log("====================== VERIFICATION TOKEN ===================")
-    console.log(token)
-    console.log("====================== VERIFICATION TOKEN ===================")
-    
-
     user.verification_token = token;
     await user.save();
 
