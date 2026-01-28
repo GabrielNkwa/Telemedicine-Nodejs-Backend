@@ -40,7 +40,7 @@ export const login = async (request, reply) => {
     }
 
     const user = await User.findOne({ email });
-    if (!user) return reply.code(401).send({ error: 'Invalid credentials' });
+    if (!user) return reply.code(400).send({ error: 'Invalid credentials' });
     if (user.account_status !== 'active') return reply.code(403).send({ error: 'Account not active' });
 
     // Use bcrypt from Fastify plugins
@@ -113,4 +113,42 @@ export const logoutUser = async (request, reply) => {
   }
 };
 
+export const changePassword = async (request, reply) => {
+  try {
+    const { old_password, new_password } = request.body;
+
+    if (!old_password || !new_password) {
+      return reply.code(400).send({ error: "Old and new password required" });
+    }
+
+    // request.user is set by fastify.authenticate
+    const user = await User.findById(request.user._id);
+    if (!user) {
+      return reply.code(404).send({ error: "User not found" });
+    }
+
+    // Verify old password
+    const valid = await request.server.bcrypt.compare(old_password, user.password_hash);
+    if (!valid) {
+      return reply.code(401).send({ error: "Old password is incorrect" });
+    }
+
+    // Hash new password
+    const newHash = await request.server.bcrypt.hash(new_password);
+    user.password_hash = newHash;
+
+    // Optionally update a timestamp
+    user.updated_at = new Date();
+
+    await user.save();
+
+    reply.code(200).send({ 
+      success: true,
+      message: "Password changed successfully" 
+    });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+};
 

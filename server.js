@@ -1,3 +1,4 @@
+// server.js
 import 'dotenv/config';
 import config from './src/utils/config.js';
 import Fastify from "fastify";
@@ -9,51 +10,88 @@ import organizationRoutes from './src/routes/organizations/organization.route.js
 import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
-import jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken"
 
-// Import your new modular communication service
-import { initRealtimeComm } from './src/controllers/comms/comm.js';
-
+// create fastify app with logger enabled
 const app = Fastify({ logger: true });
 const JWT_SECRET = process.env.JWT_SECRET;
 
-// Plugin Registrations
-await app.register(fastifyJwt, { secret: JWT_SECRET });
+// Register plugins
+await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
 await app.register(bcryptPlugin);
 await app.register(multipart);
-await app.register(fastifyCookie, { secret: JWT_SECRET, hook: "onRequest" });
+await app.register(fastifyCookie, {
+  secret: process.env.JWT_SECRET,
+  hook: "onRequest"
+});
 
-// Authentication Decorator (for HTTP routes)
+//fastify.authenticate method
+
 app.decorate("authenticate", async function (request, reply) {
   try {
     const token = request.cookies.token;
-    if (!token) return reply.code(401).send({ success: false, message: "Unauthorized" });
+
+    if (!token) {
+      return reply.code(401).send({
+        success: false,
+        message: "Unauthorized: No token provided"
+      });
+    }
+
+    // verify JWT
     const decodedToken = jwt.verify(token, JWT_SECRET);
+    // find user in DB
     const user = await User.findById(decodedToken.user_id).select("-password_hash");
-    if (!user) return reply.code(404).send({ success: false, message: "User not found" });
+    
+    if (!user) {
+      return reply.code(404).send({
+        success: false,
+        message: "Invalid or expired token"
+      });
+    }
+
+    // attach user to request
     request.user = user;
+    
+    // continue to route handler
   } catch (error) {
-    return reply.code(500).send({ success: false, message: error.message });
+    return reply.code(500).send({
+      success: false,
+      message: `Error: ${error.message}`
+    });
   }
 });
 
-// Register Routes
+
+
+// Register routes
 app.register(authRoutes, { prefix: '/api' });
 app.register(organizationRoutes, { prefix: "/api" });
 
+// Add request/response logging hooks
+app.addHook("onRequest", async (req, reply) => {
+  app.log.info({ method: req.method, url: req.url }, "Incoming request");
+});
+
+app.addHook("onResponse", async (req, reply) => {
+  app.log.info({ statusCode: reply.statusCode, url: req.url }, "Response sent");
+});
+
+// server port
+const port = config.PORT || 3000;
+
+// start server and database
 const start = async () => {
   try {
-    const port = config.PORT || 3000;
     await app.listen({ port });
-
-    // Initialize Realtime Communication with the underlying server
-    initRealtimeComm(app.server, app);
-
-    app.log.info(`Server and Socket.io running on port ${port}`);
+    app.log.info(`Server running on port ${port}`);
   } catch (err) {
     app.log.error(err);
     process.exit(1);
   }
 };
 
-connectToDB().then(start);
+connectToDB().then(start).catch(err => {
+  app.log.error("Failed to connect to DB", err);
+  process.exit(1);
+});
