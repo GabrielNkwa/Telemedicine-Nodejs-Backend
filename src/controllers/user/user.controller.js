@@ -34,6 +34,7 @@ export const register = async (request, reply) => {
     );
 
     user.verification_token = token;
+    user.resendVerificationCount += 1;
     await user.save();
 
     const verificationLink = `${process.env.APP_URL}/api/v1/verify-email?token=${token}`;
@@ -58,7 +59,6 @@ export const register = async (request, reply) => {
     reply.code(500).send({ error: "Internal Server Error" });
   }
 };
-
 
 export const login = async (request, reply) => {
   try {

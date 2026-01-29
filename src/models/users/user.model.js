@@ -80,7 +80,17 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: null,
         index: true
+    },
+
+    resendVerificationCount: { 
+        type: Number, 
+        default: 0 
+    },
+    
+    resendVerificationResetAt: { 
+        type: Date 
     }
+
 
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
