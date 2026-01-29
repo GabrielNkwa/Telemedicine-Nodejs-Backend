@@ -19,6 +19,7 @@ export const verifyEmail = async (request, reply) => {
     }
 
     user.account_status = "active";
+    user.is_email_verified = true;
     user.verification_token = null; // expire token immediately
     await user.save();
 

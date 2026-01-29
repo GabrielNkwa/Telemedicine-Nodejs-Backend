@@ -1,6 +1,8 @@
 import User from '../../models/users/user.model.js';
 import jwt from "jsonwebtoken"
-import nodemailer from "nodemailer";
+import { sendEmail } from '../../utils/email.js';
+import fs from "fs"; 
+import path from "path";
 
 export const register = async (request, reply) => {
   try {
@@ -34,27 +36,20 @@ export const register = async (request, reply) => {
     user.verification_token = token;
     await user.save();
 
-    const verificationLink = `${process.env.APP_URL}/api/verify-email?token=${token}`;
+    const verificationLink = `${process.env.APP_URL}/api/v1/verify-email?token=${token}`;
+
+    // Load HTML template
+    const templatePath = path.resolve("src/templates/verifyEmail.html");
+    let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
+
+    // Replace placeholder with actual link
+    EmailHtmlTemplate = EmailHtmlTemplate.replace("{{verificationLink}}", verificationLink);
 
     // Send email
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: "587",
-      secure: false,
-      service: "gmail",
-      auth: {
-        user: process.env.EMAIL_HOST_USERNAME,
-        pass: process.env.EMAIL_HOST_PASSWORD
-      }
-    });
-
-    await transporter.sendMail({
-      from: process.env.EMAIL_HOST_USERNAME,
-      to: user.email,
-      subject: "Verify your Email",
-      html: `<p>Hi, please verify your email by clicking <a href="${verificationLink}">here</a>.</p>`
-    }).then(() => {
-      console.log(`Verification mail sent to ${user.email}`)
+    await sendEmail({ 
+      to: user.email, 
+      subject: "Verify your Email", 
+      html: EmailHtmlTemplate
     });
 
     reply.code(201).send({ message: "User registered. Please check your email to verify." });

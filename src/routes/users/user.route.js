@@ -1,14 +1,13 @@
-import fp from "fastify-plugin";
+
 import * as authController from "../../controllers/user/user.controller.js";
 import * as userProfileController from "../../controllers/user/userProfile.controller.js";
 import * as userRoleController from "../../controllers/user/userRole.controller.js";
 import * as adminProfileController from "../../controllers/user/adminProfile.controller.js";
 
-export default fp(async (fastify) => {
+export default async function userRoutes(fastify, option) {
   // Auth Routes
   fastify.post("/register", authController.register);
   fastify.post("/login", authController.login);
-
   fastify.post("/logout", { preHandler: fastify.authenticate }, authController.logoutUser);
   fastify.post("/change-password", { preHandler: fastify.authenticate }, authController.changePassword);
 
@@ -26,4 +25,4 @@ export default fp(async (fastify) => {
   fastify.put("/admin/profile", { preHandler: fastify.authenticate }, adminProfileController.upsertAdminProfile);
   fastify.get("/admin/profile", { preHandler: fastify.authenticate }, adminProfileController.getAdminProfile);
   fastify.put("/admin/profile/:admin_profile_id/permissions", { preHandler: fastify.authenticate }, adminProfileController.updatePermissions);
-});
+};

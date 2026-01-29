@@ -27,33 +27,27 @@ await app.register(fastifyCookie, {
 });
 
 //fastify.authenticate method
-
 app.decorate("authenticate", async function (request, reply) {
   try {
     const token = request.cookies.token;
-
     if (!token) {
       return reply.code(401).send({
         success: false,
         message: "Unauthorized: No token provided"
       });
     }
-
     // verify JWT
     const decodedToken = jwt.verify(token, JWT_SECRET);
     // find user in DB
     const user = await User.findById(decodedToken.user_id).select("-password_hash");
-    
     if (!user) {
       return reply.code(404).send({
         success: false,
         message: "Invalid or expired token"
       });
     }
-
     // attach user to request
     request.user = user;
-    
     // continue to route handler
   } catch (error) {
     return reply.code(500).send({
@@ -64,11 +58,10 @@ app.decorate("authenticate", async function (request, reply) {
 });
 
 
-
 // Register routes
-app.register(authRoutes, { prefix: "/api" });
-app.register(emailRoutes, {prefix: "/api"});
-app.register(organizationRoutes, { prefix: "/api" });
+app.register(authRoutes, { prefix: "/api/v1" });
+app.register(emailRoutes, {prefix: "/api/v1"});
+app.register(organizationRoutes, { prefix: "/api/v1" });
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (req, reply) => {
