@@ -89,6 +89,15 @@ const userSchema = new mongoose.Schema({
     
     resendVerificationResetAt: { 
         type: Date 
+    },
+
+    sendForgotpaswordCount: { 
+        type: Number, 
+        default: 0 
+    },
+
+    sendForgotpaswordCountResetAt: { 
+        type: Date 
     }
 
 

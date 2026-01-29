@@ -10,6 +10,8 @@ export default async function userRoutes(fastify, option) {
   fastify.post("/login", authController.login);
   fastify.post("/logout", { preHandler: fastify.authenticate }, authController.logoutUser);
   fastify.post("/change-password", { preHandler: fastify.authenticate }, authController.changePassword);
+  fastify.post("/forgot-password", authController.forgotPassword); 
+  fastify.post("/reset-password", authController.resetPassword);
 
   // User Profile Routes
   fastify.put("/profile", { preHandler: fastify.authenticate }, userProfileController.upsertProfile);

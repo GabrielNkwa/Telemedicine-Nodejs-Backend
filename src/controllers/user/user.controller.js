@@ -181,3 +181,103 @@ export const changePassword = async (request, reply) => {
   }
 };
 
+export const forgotPassword = async (request, reply) => {
+  try {
+    const { email } = request.body;
+    if (!email) {
+      return reply.code(400).send({ error: "Email is required" });
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return reply.code(404).send({ error: "User not found" });
+    }
+
+    const now = new Date();
+
+    // Reset counter if 24h passed
+    if (!user.sendForgotpaswordCountResetAt || now > user.sendForgotpaswordCountResetAt) {
+      user.sendForgotpaswordCount = 0;
+      user.sendForgotpaswordCountResetAt = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24h later
+    }
+
+     // Check limit
+    if (user.sendForgotpaswordCount >= 2) {
+      return reply.code(429).send({ error: "You have reached the maximum resend attempts. Try again after 24 hours." });
+    }
+
+    // Generate JWT reset token (expires in 1 hour)
+    const token = jwt.sign(
+      { user_id: user._id.toString() },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+
+    console.log("================= TOKEN ===============")
+    console.log(token)
+    console.log("================= TOKEN ===============")
+
+    // Save token in verification_token
+    user.verification_token = token;
+    user.sendForgotpaswordCount += 1;
+    await user.save();
+
+    const verificationLink = `${process.env.APP_URL}/api/v1/reset-password?token=${token}`;
+        
+    // Load HTML template
+    const templatePath = path.resolve("src/templates/resetPassword.html");
+    let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
+    
+    // Replace placeholder with actual link
+    EmailHtmlTemplate = EmailHtmlTemplate.replace("{{verificationLink}}", verificationLink);
+    
+    // Send email
+    await sendEmail({ 
+      to: user.email, 
+      subject: "Reset Password", 
+      html: EmailHtmlTemplate
+    });
+
+    reply.code(200).send({ message: "Password reset email sent successfully" });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+};
+
+export const resetPassword = async (request, reply) => {
+  try {
+    const {token} = request.query;
+    const { newPassword } = request.body;
+
+    // Verify JWT
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      return reply.code(400).send({ error: "Invalid or expired token" });
+    }
+
+    const user = await User.findOne({
+      _id: decoded.user_id,
+      verification_token: token
+    });
+
+    if (!user) {
+      return reply.code(400).send({ error: "Invalid or expired token" });
+    }
+
+    // Hash new password
+    const password_hash = await request.server.bcrypt.hash(newPassword);
+
+    user.password_hash = password_hash;
+    user.verification_token = null; // clear token after use
+    await user.save();
+
+    reply.code(200).send({ message: "Password reset successful" });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+};
+
