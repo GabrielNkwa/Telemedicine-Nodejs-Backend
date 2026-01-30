@@ -108,13 +108,20 @@ userSchema.pre("save", function(next) {
     this.updated_at = Date.now();
 });
 
-// Remove password_hash from JSON output
+
+// Remove sensitive fields from JSON output
 userSchema.set("toJSON", {
-    transform: (doc, ret) => {
-        delete ret.password_hash;
-        return ret;
-    }
+  transform: (doc, ret) => {
+    delete ret.password_hash;
+    delete ret.verification_token;
+    delete ret.resendVerificationCount;
+    delete ret.resendVerificationResetAt;
+    delete ret.sendForgotpaswordCount;
+    delete ret.sendForgotpaswordCountResetAt;
+    return ret;
+  }
 });
+
 
 const User = mongoose.model("User", userSchema);
 

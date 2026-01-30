@@ -4,15 +4,24 @@ import { sendEmail } from '../../utils/email.js';
 import fs from "fs"; 
 import path from "path";
 
+
+
 export const register = async (request, reply) => {
   try {
     const { email, phone_number, password, is_vendor, is_customer } = request.body;
 
     if (!email || !password) {
-      return reply.code(400).send({ error: "Email and password required" });
+      return reply.code(401).send({ error: "Email and password required" });
     }
 
     const existingUser = await User.findOne({ $or: [{ email }, { phone_number }] });
+    
+    // if (existingUser.is_email_verified === false) {
+    //   return reply.code(400).send({ 
+    //     error: "User already exists with an unverified email" 
+    //   });
+    // }
+    
     if (existingUser) {
       return reply.code(409).send({ error: "User already exists" });
     }
@@ -69,12 +78,26 @@ export const login = async (request, reply) => {
     }
 
     const user = await User.findOne({ email });
-    if (!user) return reply.code(400).send({ error: 'Invalid credentials' });
-    if (user.account_status !== 'active') return reply.code(403).send({ error: 'Account not active' });
+
+    if (!user) return reply.code(400).send({ 
+      error: 'Invalid credentials' 
+    });
+
+    if (user.is_email_verified === false) {
+      return reply.code(400).send({ 
+        error: "Verify your email address in order to login" 
+      });
+    }
+
+    if (user.account_status !== 'active') return reply.code(403).send({ 
+      error: 'Account not active' 
+    });
 
     // Use bcrypt from Fastify plugins
     const valid = await request.server.bcrypt.compare(password, user.password_hash);
-    if (!valid) return reply.code(401).send({ error: 'Invalid credentials' });
+    if (!valid) return reply.code(401).send({ 
+      error: 'Invalid credentials' 
+    });
 
     // Update last login
     user.last_login_at = new Date();
@@ -203,7 +226,7 @@ export const forgotPassword = async (request, reply) => {
 
      // Check limit
     if (user.sendForgotpaswordCount >= 2) {
-      return reply.code(429).send({ error: "You have reached the maximum resend attempts. Try again after 24 hours." });
+      return reply.code(429).send({ error: "You have reached the maximum resend attempts. Try again some other time." });
     }
 
     // Generate JWT reset token (expires in 1 hour)
@@ -280,4 +303,5 @@ export const resetPassword = async (request, reply) => {
     reply.code(500).send({ error: "Internal Server Error" });
   }
 };
+
 

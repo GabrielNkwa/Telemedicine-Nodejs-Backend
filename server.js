@@ -5,13 +5,15 @@ import Fastify from "fastify";
 import connectToDB from "./src/database/db.js";
 import User from "./src/models/users/user.model.js";
 import bcryptPlugin from './src/plugins/bcrypt.js';
-import authRoutes from './src/routes/users/user.route.js';
-import organizationRoutes from './src/routes/organizations/organization.route.js';
 import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
 import jwt from "jsonwebtoken"
+
+import authRoutes from './src/routes/users/user.route.js';
+import organizationRoutes from './src/routes/organizations/organization.route.js';
 import emailRoutes from './src/routes/email/email.routes.js';
+import smsRoutes from './src/routes/sms/sms.routes.js';
 
 // create fastify app with logger enabled
 const app = Fastify({ logger: true });
@@ -62,6 +64,7 @@ app.decorate("authenticate", async function (request, reply) {
 app.register(authRoutes, { prefix: "/api/v1" });
 app.register(emailRoutes, {prefix: "/api/v1"});
 app.register(organizationRoutes, { prefix: "/api/v1" });
+app.register(smsRoutes, { prefix: "/api/v1" });
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (req, reply) => {
