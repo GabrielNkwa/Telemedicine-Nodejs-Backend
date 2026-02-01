@@ -15,6 +15,8 @@ import organizationRoutes from './src/routes/organizations/organization.route.js
 import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
 
+// import { initRealtimecomm } from './src/services'
+
 // create fastify app with logger enabled
 const app = Fastify({ logger: true });
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -22,7 +24,11 @@ const JWT_SECRET = process.env.JWT_SECRET;
 // Register plugins
 await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
 await app.register(bcryptPlugin);
-await app.register(multipart);
+await app.register(multipart, {
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5 MB
+  }
+});
 await app.register(fastifyCookie, {
   secret: process.env.JWT_SECRET,
   hook: "onRequest"

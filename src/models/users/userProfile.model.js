@@ -118,9 +118,8 @@ const userProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-userProfileSchema.pre("save", function(next) {
+userProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 
