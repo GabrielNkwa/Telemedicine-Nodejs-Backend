@@ -3,6 +3,8 @@ import User from "../../models/users/user.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import fs from "fs";
 
+import cloudinary from "cloudinary"; 
+
 export const createProfile = async (request, reply) => {
   try {
     const user = request.user;
@@ -107,6 +109,101 @@ export const createProfile = async (request, reply) => {
 
   } catch (error) {
     console.error("Create profile error:", error);
+    return reply.code(500).send({ success: false, message: "Internal Server Error" });
+  }
+};
+
+export const updateProfile = async (request, reply) => {
+  try {
+    const user = request.user;
+    const userId = user._id;
+
+    if (!user.is_email_verified) {
+      return reply.code(400).send({ success: false, message: "Verify your email address first" });
+    }
+    if (!user.is_phone_verified) {
+      return reply.code(400).send({ success: false, message: "Verify your phone number first" });
+    }
+
+    // find existing profile
+    const existingProfile = await UserProfile.findOne({ user_id: userId });
+    if (!existingProfile) {
+      return reply.code(404).send({ success: false, message: "Profile not found" });
+    }
+
+    console.log("Request body for update:", request.body);
+
+    // destructure fields from body
+    const {
+      first_name,
+      last_name,
+      middle_name,
+      date_of_birth,
+      gender,
+      bio,
+      location_country,
+      location_state,
+      location_city,
+      location_address,
+      postal_code,
+      preferred_language,
+      timezone
+    } = request.body;
+
+    // build update object
+    const updateData = {
+      ...(first_name && { first_name }),
+      ...(last_name && { last_name }),
+      ...(middle_name && { middle_name }),
+      ...(date_of_birth && { date_of_birth }),
+      ...(gender && { gender }),
+      ...(bio && { bio }),
+      ...(location_country && { location_country }),
+      ...(location_state && { location_state }),
+      ...(location_city && { location_city }),
+      ...(location_address && { location_address }),
+      ...(postal_code && { postal_code }),
+      ...(preferred_language && { preferred_language }),
+      ...(timezone && { timezone })
+    };
+
+    // handle file upload
+    if (request.file) {
+      // delete old image from Cloudinary if exists
+      if (existingProfile.profile_photo_url?.publicId) {
+        try {
+          await cloudinary.v2.uploader.destroy(existingProfile.profile_photo_url.publicId);
+          console.log("🗑 Deleted old Cloudinary image:", existingProfile.profile_photo_url.publicId);
+        } catch (err) {
+          console.error("⚠️ Failed to delete old Cloudinary image:", err);
+        }
+      }
+
+      // upload new image
+      const { url, publicId } = await uploadToCloudinary(request.file.path);
+      updateData.profile_photo_url = { url, publicId };
+
+      // remove temp file
+      fs.unlinkSync(request.file.path);
+    }
+
+    // update profile
+    const updatedProfile = await UserProfile.findOneAndUpdate(
+      { user_id: userId },
+      { $set: updateData },
+      { new: true }
+    );
+
+    console.log("✅ Profile updated:", updatedProfile);
+
+    return reply.code(200).send({
+      success: true,
+      message: "Profile updated successfully",
+      data: updatedProfile
+    });
+
+  } catch (error) {
+    console.error("Update profile error:", error);
     return reply.code(500).send({ success: false, message: "Internal Server Error" });
   }
 };

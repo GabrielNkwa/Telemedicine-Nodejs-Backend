@@ -6,7 +6,7 @@ import * as adminProfileController from "../../controllers/user/adminProfile.con
 
 export default async function userRoutes(fastify, option) {
 
-  fastify.get("/users", authController.getUsers)
+  // fastify.get("/users", authController.getUsers)
 
   // Auth Routes
   fastify.post("/register", authController.register);
@@ -35,6 +35,14 @@ export default async function userRoutes(fastify, option) {
     async (request, reply) => {
       await parseImageUpload(request)
       return userProfileController.createProfile(request, reply);
+    }
+  );
+  fastify.put(
+    "/update-profile",
+    { preHandler: fastify.authenticate },
+    async (request, reply) => {
+      await parseImageUpload(request)
+      return userProfileController.updateProfile(request, reply);
     }
   );
 
