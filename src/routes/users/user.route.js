@@ -3,6 +3,7 @@ import * as authController from "../../controllers/user/user.controller.js";
 import * as userProfileController from "../../controllers/user/userProfile.controller.js";
 import * as userRoleController from "../../controllers/user/userRole.controller.js";
 import * as adminProfileController from "../../controllers/user/adminProfile.controller.js";
+import checkUserProfile from "../../middleware/userProfile.middleware.js";
 
 export default async function userRoutes(fastify, option) {
 
@@ -17,10 +18,10 @@ export default async function userRoutes(fastify, option) {
   fastify.post("/reset-password", authController.resetPassword);
 
   // User Role Routes
-  fastify.post("/roles", { preHandler: fastify.authenticate }, userRoleController.assignRole);
-  fastify.put("/roles/:role_id", { preHandler: fastify.authenticate }, userRoleController.updateRole);
-  fastify.get("/roles", { preHandler: fastify.authenticate }, userRoleController.getUserRoles);
-  fastify.put("/roles/:role_id/approve", { preHandler: fastify.authenticate }, userRoleController.approveRole);
+  fastify.post("/create-role", { preHandler: [fastify.authenticate, checkUserProfile] }, userRoleController.assignRole);
+  fastify.put("/update-role/:role_id", { preHandler: [fastify.authenticate, checkUserProfile] }, userRoleController.updateRole);
+  fastify.get("/get-user-role", { preHandler: [fastify.authenticate, checkUserProfile] }, userRoleController.getUserRoles);
+  fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile] }, userRoleController.approveRole);
 
   // Admin Profile Routes
   fastify.put("/admin/profile", { preHandler: fastify.authenticate }, adminProfileController.upsertAdminProfile);

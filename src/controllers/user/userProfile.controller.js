@@ -1,5 +1,4 @@
 import UserProfile from "../../models/users/userProfile.model.js";
-import User from "../../models/users/user.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import fs from "fs";
 
@@ -211,7 +210,7 @@ export const updateProfile = async (request, reply) => {
 
 export const getProfile = async (request, reply) => {
   try {
-    const profile = await UserProfile.findOne({ user_id: request.user.user_id });
+    const profile = await UserProfile.findOne({ user_id: request.user._id });
     if (!profile) return reply.code(404).send({ error: 'Profile not found' });
 
     reply.send({ profile });
