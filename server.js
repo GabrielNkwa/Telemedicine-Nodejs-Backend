@@ -9,11 +9,14 @@ import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
 import jwt from "jsonwebtoken"
+import helmet from "@fastify/helmet"
 
 import authRoutes from './src/routes/users/user.route.js';
 import organizationRoutes from './src/routes/organizations/organization.route.js';
 import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
+import { RateLimiterRedis } from "rate-limiter-flexible"; 
+import Redis from "ioredis";
 
 // import { initRealtimecomm } from './src/services'
 
@@ -21,9 +24,15 @@ import smsRoutes from './src/routes/sms/sms.routes.js';
 const app = Fastify({ logger: true });
 const JWT_SECRET = process.env.JWT_SECRET;
 
+// create Redis CLient
+const redisClient = new Redis(process.env.REDIS_URL);
+
 // Register plugins
 await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
 await app.register(bcryptPlugin);
+await app.register(helmet, { 
+  contentSecurityPolicy: false
+});
 await app.register(multipart, {
   limits: {
     fileSize: 5 * 1024 * 1024 // 5 MB
@@ -32,6 +41,14 @@ await app.register(multipart, {
 await app.register(fastifyCookie, {
   secret: process.env.JWT_SECRET,
   hook: "onRequest"
+});
+
+// Rate Limiter setup 
+const rateLimiter = new RateLimiterRedis({
+  storeClient: redisClient,
+  keyPrefix: "middleware",
+  points: 10, // 10 requests
+  duration: 60 // per 60 seconds by user id or IP
 });
 
 //fastify.authenticate method
@@ -79,6 +96,19 @@ app.addHook("onRequest", async (req, reply) => {
 
 app.addHook("onResponse", async (req, reply) => {
   app.log.info({ statusCode: reply.statusCode, url: req.url }, "Response sent");
+});
+
+// Rate Limiter Hook against bots or DDoS attacks
+app.addHook("onRequest", async (request, reply) => {
+  try {
+    const key = request.user ? request.user._id.toString() : request.ip;
+    await rateLimiter.consume(key);
+  } catch (rejRes) {
+    reply.code(429).send({
+      success: false,
+      message: `Too Many Requests from ip ${request.ip} adrress`
+    });
+  }
 });
 
 // server port
