@@ -27,7 +27,7 @@ export const assignRole = async (request, reply) => {
 
 export const updateRole = async (request, reply) => {
   try {
-    const userId = request.user.user_id;
+    const userId = request.user._id;
     const { role_id } = request.params;
 
     const allowedFields = ['is_primary_role'];
@@ -61,7 +61,7 @@ export const updateRole = async (request, reply) => {
 export const getUserRoles = async (request, reply) => {
   try {
     const roles = await UserRole.find({ user_id: request.user._id }).sort({ is_primary_role: -1, created_at: 1 });
-    reply.send({ roles });
+    return roles;
   } catch (err) {
     console.error(err);
     reply.code(500).send({ error: 'Internal Server Error' });

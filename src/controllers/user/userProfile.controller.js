@@ -213,7 +213,7 @@ export const getProfile = async (request, reply) => {
     const profile = await UserProfile.findOne({ user_id: request.user._id });
     if (!profile) return reply.code(404).send({ error: 'Profile not found' });
 
-    reply.send({ profile });
+    return profile;
   } catch (err) {
     console.error(err);
     reply.code(500).send({ error: 'Internal Server Error' });

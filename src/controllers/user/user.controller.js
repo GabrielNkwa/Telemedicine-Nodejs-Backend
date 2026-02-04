@@ -4,13 +4,13 @@ import { sendEmail } from '../../utils/email.js';
 import fs from "fs"; 
 import path from "path";
 
-// export const getUsers = async (request, reply) => {
-//   const users = await User.find()
-//   reply.code(200).send({ 
-//     success: true,
-//     data: users
-//   });
-// }
+export const getUsers = async (request, reply) => {
+  const users = await User.find()
+  reply.code(200).send({ 
+    success: true,
+    data: users
+  });
+}
 
 export const register = async (request, reply) => {
   try {

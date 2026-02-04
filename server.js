@@ -30,14 +30,8 @@ const redisClient = new Redis(process.env.REDIS_URL);
 // Register plugins
 await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
 await app.register(bcryptPlugin);
-await app.register(helmet, { 
-  contentSecurityPolicy: false
-});
-await app.register(multipart, {
-  limits: {
-    fileSize: 5 * 1024 * 1024 // 5 MB
-  }
-});
+await app.register(helmet, { contentSecurityPolicy: false });
+await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
 await app.register(fastifyCookie, {
   secret: process.env.JWT_SECRET,
   hook: "onRequest"
@@ -84,7 +78,7 @@ app.decorate("authenticate", async function (request, reply) {
 
 
 // Register routes
-app.register(authRoutes, { prefix: "/api/v1" });
+app.register(authRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(emailRoutes, {prefix: "/api/v1"});
 app.register(organizationRoutes, { prefix: "/api/v1" });
 app.register(smsRoutes, { prefix: "/api/v1" });
