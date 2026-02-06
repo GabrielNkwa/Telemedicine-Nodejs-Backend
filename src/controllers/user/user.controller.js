@@ -12,6 +12,27 @@ export const getUsers = async (request, reply) => {
   });
 }
 
+export const getUserById = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+    const user = await User.findById(userId).select('-password_hash -verification_token');
+
+    if (!user) {
+      return reply.code(404).send({ 
+        success: false,
+        message: "User not found"
+      });
+    }
+    return user;
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({
+      success: false,
+      message: "Internal Server Error"
+    });
+  }
+};
+
 export const register = async (request, reply) => {
   try {
     const { email, phone_number, password, is_vendor, is_customer } = request.body;

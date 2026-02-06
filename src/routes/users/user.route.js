@@ -11,6 +11,27 @@ export default async function userRoutes(fastify, option) {
 
   // fastify.get("/users", authController.getUsers)
 
+  fastify.get("/get-user", { preHandler: fastify.authenticate }, async (request, reply) => {
+    const cacheKey = `user:${request.user._id}`;
+
+    // Try cache first
+    const cachedUser = await redis.get(cacheKey);
+    if (cachedUser) {
+      console.log("============================ CACHED USER ==============================");
+      console.log(JSON.parse(cachedUser));
+      return reply.code(200).send(JSON.parse(cachedUser));
+    }
+
+    // Otherwise fetch from DB via controller
+    const user = await authController.getUserById(request, reply);
+
+    // Cache for 5 minutes
+    const set = await redis.set(cacheKey, JSON.stringify(user), "EX", 300);
+    console.log("============================ DB USER ==============================");
+    console.log(set);
+    return user;
+  });
+
   // Auth Routes
   fastify.post("/register", authController.register);
   fastify.post("/login", authController.login);
@@ -34,13 +55,16 @@ export default async function userRoutes(fastify, option) {
     // Try cache first 
     const cachedRoles = await redis.get(cacheKey); 
     if (cachedRoles) { 
+      console.log("============================ CACHED ROLES ==============================");
+      console.log(JSON.parse(cachedRoles));
       return reply.code(200).send(JSON.parse(cachedRoles)); 
     } 
     // Otherwise fetch from DB 
     const roles = await userRoleController.getUserRoles(request, reply); 
     // Cache for 5 minutes 
     await redis.set(cacheKey, JSON.stringify(roles), "EX", 300);
-    const cachedAfterSet = await redis.get(cacheKey);
+    console.log("============================ DB ROLES ==============================");
+    console.log(roles);
     return reply.code(200).send(roles);
   });
 
@@ -63,10 +87,14 @@ export default async function userRoutes(fastify, option) {
     // Try cache first
     const cachedProfile = await redis.get(cacheKey);
     if (cachedProfile) {
+      console.log("============================ CACHED PROFILE ==============================");
+      console.log(JSON.parse(cachedProfile));
       return reply.code(200).send(JSON.parse(cachedProfile));
     }
     // Otherwise fetch from DB via controller
     const profile = await userProfileController.getProfile(request, reply);
+    console.log("============================ DB PROFILE ==============================");
+    console.log(profile);
     // Cache for 5 minutes
     await redis.set(cacheKey, JSON.stringify(profile), "EX", 300);
     return profile;

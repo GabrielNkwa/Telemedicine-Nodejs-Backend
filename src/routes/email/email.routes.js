@@ -1,4 +1,3 @@
-
 import * as emailController from "../../controllers/email/email.controller.js"
 
 export default async function emailRoutes(fastify, option) {
