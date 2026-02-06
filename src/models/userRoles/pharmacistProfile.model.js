@@ -1,0 +1,89 @@
+import mongoose from "mongoose";
+import { v4 as uuidv4 } from "uuid";
+
+const pharmacistProfileSchema = new mongoose.Schema({
+    pharmacist_profile_id: {
+        type: String,
+        default: uuidv4,   // auto-generate UUID
+        unique: true,
+        index: true,
+        required: true
+    },
+
+    user_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User", // foreign key reference to User model
+        unique: true,
+        required: true
+    },
+
+    license_number: {
+        type: String,
+        maxlength: 100,
+        unique: true,
+        required: true
+    },
+
+    license_expiry_date: {
+        type: Date,
+        required: true
+    },
+
+    pharmacy_organization_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Organization", // foreign key reference to Organization model
+        index: true,
+        required: true
+    },
+
+    specializations: {
+        type: [String],
+        default: []
+    },
+
+    years_of_experience: {
+        type: Number,
+        required: true
+    },
+
+    certifications: {
+        type: [String],
+        default: []
+    },
+
+    can_prescribe: {
+        type: Boolean,
+        default: false
+    },
+
+    credentials_verified: {
+        type: Boolean,
+        default: false
+    },
+
+    created_at: {
+        type: Date,
+        default: Date.now
+    },
+
+    updated_at: {
+        type: Date,
+        default: Date.now
+    }
+
+}, { timestamps: false }); // explicit created_at & updated_at fields
+
+// Middleware to auto-update `updated_at`
+pharmacistProfileSchema.pre("save", function(next) {
+    this.updated_at = Date.now();
+    next();
+});
+
+// Indexes
+pharmacistProfileSchema.index({ user_id: 1 }, { unique: true });
+pharmacistProfileSchema.index({ license_number: 1 }, { unique: true });
+pharmacistProfileSchema.index({ pharmacy_organization_id: 1 });
+
+const PharmacistProfile = mongoose.model("PharmacistProfile", pharmacistProfileSchema);
+
+export default PharmacistProfile;
