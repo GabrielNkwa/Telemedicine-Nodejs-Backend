@@ -2,21 +2,24 @@
 import 'dotenv/config';
 import config from './src/utils/config.js';
 import Fastify from "fastify";
-import connectToDB from "./src/database/db.js";
-import User from "./src/models/users/user.model.js";
 import bcryptPlugin from './src/plugins/bcrypt.js';
 import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
 import jwt from "jsonwebtoken"
 import helmet from "@fastify/helmet"
+import { RateLimiterRedis } from "rate-limiter-flexible"; 
+import Redis from "ioredis";
+
+import connectToDB from "./src/database/db.js";
+
+import User from "./src/models/users/user.model.js";
 
 import authRoutes from './src/routes/users/user.route.js';
 import organizationRoutes from './src/routes/organizations/organization.route.js';
 import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
-import { RateLimiterRedis } from "rate-limiter-flexible"; 
-import Redis from "ioredis";
+
 
 // import { initRealtimecomm } from './src/services'
 

@@ -28,10 +28,13 @@
 // controllers/organization.controller.js
 import Organization from "../../models/organizations/organization.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js"
+import fs from "fs";
+import cloudinary from "cloudinary";
 
-
-export const createOrganization = async (req, reply) => {
+export const createOrganization = async (request, reply) => {
   try {
+    const userId = request.user._id;
+
     const {
       organization_name,
       organization_type,
@@ -43,10 +46,16 @@ export const createOrganization = async (req, reply) => {
       location_state,
       location_country,
       postal_code,
+      website_url,
+      description,
+      coordinates_lat,
+      coordinates_lng,
+      operating_hours,
+      tax_id,
       // subscription_tier_id,
       // subscription_status,
-      // created_by,
-    } = req.body;
+      // created_by:
+    } = request.body;
 
     // validate required fields
     const missingFields = [
@@ -60,10 +69,16 @@ export const createOrganization = async (req, reply) => {
       !location_state && "location_state",
       !location_country && "location_country",
       !postal_code && "postal_code",
+      !website_url && "website_url,",
+      !description && "description,",
+      !coordinates_lat && "coordinates_lat,",
+      !coordinates_lng && "coordinates_lng,",
+      !operating_hours && "operating_hours,",
+      !tax_id && "tax_id,",
       // !subscription_tier_id && "subscription_tier_id",
       // !subscription_status && "subscription_status",
       // !created_by && "created_by",
-      !req.file && "logo_url"
+      !request.file && "logo_url"
     ].filter(Boolean);
 
     if (missingFields.length > 0) {
@@ -74,14 +89,59 @@ export const createOrganization = async (req, reply) => {
       });
     }
 
+    // 🔹 Check if organization already exists 
+    const existingOrgName = await Organization.findOne({ 
+      organization_name
+    }); 
+
+    const existingOrgRegNum = await Organization.findOne({ 
+      registration_number
+    });
+    
+    if (existingOrgName) { 
+      return reply.code(409).send({ 
+        success: false, 
+        message: "Organization with this name already exists", 
+      }); 
+    }
+
+    if (existingOrgRegNum) {
+      return reply.code(409).send({ 
+        success: false, 
+        message: "Organization with this registration number already exists", 
+      }); 
+    }
+
     // upload logo to Cloudinary
-    const { url, publicId } = await uploadToCloudinary(req.file.path);
+    const { url, publicId } = await uploadToCloudinary(request.file.path);
+
+    const orgUser = request.user._id;
+
+    const orgData = {
+      organization_name,
+      organization_type,
+      registration_number,
+      email,
+      phone_number,
+      location_address,
+      location_city,
+      location_state,
+      location_country,
+      postal_code,
+      created_by: userId,
+      logo_url: { url, publicId },
+      website_url,
+      description,
+      coordinates_lat,
+      coordinates_lng,
+      operating_hours,
+      tax_id
+    }
 
     // create organization
-    const org = new Organization({
-      ...req.body,
-      logo_url: { url, publicId },
-    });
+    const org = new Organization(orgData);
+
+    fs.unlinkSync(request.file.path);
 
     const savedOrg = await org.save();
     reply.code(201).send({ success: true, data: savedOrg });
@@ -90,8 +150,70 @@ export const createOrganization = async (req, reply) => {
   }
 };
 
+export const updateOrganization = async (request, reply) => {
+  try {
+    const orgId = request.params.id; // assuming you pass orgId in the route
+    const updates = request.body;
 
-export const getOrganizations = async (req, reply) => {
+    // find existing organization
+    const org = await Organization.find(orgId);
+    if (!org) {
+      return reply.code(404).send({
+        success: false,
+        message: "Organization not found",
+      });
+    }
+
+    // 🔹 If a new logo file is provided
+    if (request.file) {
+      // delete old logo from Cloudinary if it exists
+      if (org.logo_url && org.logo_url.publicId) {
+        await cloudinary.v2.uploader.destroy(org.logo_url.publicId);
+        console.log("🗑 Deleted old Cloudinary image:", org.logo_url.publicId);
+      }
+
+      // upload new logo
+      const { url, publicId } = await uploadToCloudinary(request.file.path);
+
+      // attach new logo info
+      updates.logo_url = { url, publicId };
+
+      // clean up local file
+      fs.unlinkSync(request.file.path);
+    }
+
+    // 🔹 Always set is_verified to false on update
+    updates.is_verified = false;
+
+    // update organization
+    const updatedOrg = await Organization.findByIdAndUpdate(
+      orgId,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    reply.code(200).send({ success: true, data: updatedOrg });
+  } catch (err) {
+    reply.code(500).send({ success: false, error: err.message });
+  }
+};
+
+
+// export const updateOrganization = async (request, reply) => {
+//   try {
+//     const org = await Organization.findByIdAndUpdate(
+//       request.params.id,
+//       request.body,
+//       { new: true }
+//     );
+//     if (!org) return reply.code(404).send({ error: "Organization not found" });
+//     reply.send(org);
+//   } catch (err) {
+//     reply.code(400).send({ error: err.message });
+//   }
+// };
+
+export const getOrganizations = async (request, reply) => {
   try {
     const orgs = await Organization.find();
     reply.send(orgs);
@@ -100,9 +222,9 @@ export const getOrganizations = async (req, reply) => {
   }
 };
 
-export const getOrganizationById = async (req, reply) => {
+export const getOrganizationById = async (request, reply) => {
   try {
-    const org = await Organization.findById(req.params.id);
+    const org = await Organization.findById(request.params.id);
     if (!org) return reply.code(404).send({ error: "Organization not found" });
     reply.send(org);
   } catch (err) {
@@ -110,23 +232,9 @@ export const getOrganizationById = async (req, reply) => {
   }
 };
 
-export const updateOrganization = async (req, reply) => {
+export const deleteOrganization = async (request, reply) => {
   try {
-    const org = await Organization.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
-    if (!org) return reply.code(404).send({ error: "Organization not found" });
-    reply.send(org);
-  } catch (err) {
-    reply.code(400).send({ error: err.message });
-  }
-};
-
-export const deleteOrganization = async (req, reply) => {
-  try {
-    const org = await Organization.findByIdAndDelete(req.params.id);
+    const org = await Organization.findByIdAndDelete(request.params.id);
     if (!org) return reply.code(404).send({ error: "Organization not found" });
     reply.send({ message: "Organization deleted successfully" });
   } catch (err) {

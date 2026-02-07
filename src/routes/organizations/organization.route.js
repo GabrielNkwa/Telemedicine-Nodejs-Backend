@@ -7,17 +7,21 @@ import {
   deleteOrganization
 } from "../../controllers/organization/organization.controller.js";
 import { createOrganizationSchema } from "../../schemas/organization.schema.js";
+import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 
 
-
-async function organizationRoutes(fastify, options) {
+export default async function organizationRoutes(fastify, option) {
     fastify.post(
-        "/organization/create", { 
-            preHandler: [
-                fastify.authenticate
-            ], 
-            schema: createOrganizationSchema 
-        }, createOrganization
+        "/organization/create", 
+        { 
+            preHandler: [ fastify.authenticate ], 
+            // schema: createOrganizationSchema
+        },
+        async (request, reply) => {
+            await parseImageUpload(request);
+            return createOrganization(request, reply);
+        }, 
+        
     );
 
     fastify.get(
@@ -52,5 +56,3 @@ async function organizationRoutes(fastify, options) {
         }, deleteOrganization
     );
 }
-
-export default organizationRoutes;
