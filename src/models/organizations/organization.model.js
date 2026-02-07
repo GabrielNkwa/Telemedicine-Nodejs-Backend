@@ -13,6 +13,7 @@ const organizationSchema = new mongoose.Schema({
     organization_name: {
         type: String,
         maxlength: 255,
+        unique: true,
         required: true
     },
 

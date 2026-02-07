@@ -156,7 +156,7 @@ export const updateOrganization = async (request, reply) => {
     const updates = request.body;
 
     // find existing organization
-    const org = await Organization.find(orgId);
+    const org = await Organization.findOne({ organization_id: orgId });
     if (!org) {
       return reply.code(404).send({
         success: false,
@@ -170,48 +170,33 @@ export const updateOrganization = async (request, reply) => {
       if (org.logo_url && org.logo_url.publicId) {
         await cloudinary.v2.uploader.destroy(org.logo_url.publicId);
         console.log("🗑 Deleted old Cloudinary image:", org.logo_url.publicId);
+
+        // upload new logo
+        const { url, publicId } = await uploadToCloudinary(request.file.path);
+        // attach new logo info
+        updates.logo_url = { url, publicId };
+
       }
-
-      // upload new logo
-      const { url, publicId } = await uploadToCloudinary(request.file.path);
-
-      // attach new logo info
-      updates.logo_url = { url, publicId };
-
-      // clean up local file
-      fs.unlinkSync(request.file.path);
     }
 
     // 🔹 Always set is_verified to false on update
     updates.is_verified = false;
 
     // update organization
-    const updatedOrg = await Organization.findByIdAndUpdate(
-      orgId,
+    const updatedOrg = await Organization.findOneAndUpdate(
+      { organization_id: orgId },
       { $set: updates },
       { new: true, runValidators: true }
     );
+
+    // clean up local file
+    fs.unlinkSync(request.file.path);
 
     reply.code(200).send({ success: true, data: updatedOrg });
   } catch (err) {
     reply.code(500).send({ success: false, error: err.message });
   }
 };
-
-
-// export const updateOrganization = async (request, reply) => {
-//   try {
-//     const org = await Organization.findByIdAndUpdate(
-//       request.params.id,
-//       request.body,
-//       { new: true }
-//     );
-//     if (!org) return reply.code(404).send({ error: "Organization not found" });
-//     reply.send(org);
-//   } catch (err) {
-//     reply.code(400).send({ error: err.message });
-//   }
-// };
 
 export const getOrganizations = async (request, reply) => {
   try {
@@ -224,7 +209,9 @@ export const getOrganizations = async (request, reply) => {
 
 export const getOrganizationById = async (request, reply) => {
   try {
-    const org = await Organization.findById(request.params.id);
+    const orgId = request.params.id;
+
+    const org = await Organization.findOne({ organization_id: orgId });
     if (!org) return reply.code(404).send({ error: "Organization not found" });
     reply.send(org);
   } catch (err) {

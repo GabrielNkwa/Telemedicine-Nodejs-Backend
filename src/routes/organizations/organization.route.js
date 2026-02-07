@@ -6,7 +6,7 @@ import {
   updateOrganization,
   deleteOrganization
 } from "../../controllers/organization/organization.controller.js";
-import { createOrganizationSchema } from "../../schemas/organization.schema.js";
+// import { createOrganizationSchema } from "../../schemas/organization.schema.js";
 import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 
 
@@ -15,7 +15,6 @@ export default async function organizationRoutes(fastify, option) {
         "/organization/create", 
         { 
             preHandler: [ fastify.authenticate ], 
-            // schema: createOrganizationSchema
         },
         async (request, reply) => {
             await parseImageUpload(request);
@@ -42,10 +41,14 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.put(
         "/organizations/:id", { 
-            preHandler: [
-                fastify.authenticate
-            ] 
-        }, updateOrganization
+            preHandler: [fastify.authenticate] 
+        }, 
+        async (request, reply) => {
+            await parseImageUpload(request);
+            return updateOrganization(request, reply);
+        }, 
+        
+        
     );
 
     fastify.delete(
