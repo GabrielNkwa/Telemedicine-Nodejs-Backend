@@ -200,7 +200,7 @@ export const updateOrganization = async (request, reply) => {
 
 export const getOrganizations = async (request, reply) => {
   try {
-    const orgs = await Organization.find();
+    const orgs = await Organization.find({is_verfied: true});
     reply.send(orgs);
   } catch (err) {
     reply.code(500).send({ error: err.message });

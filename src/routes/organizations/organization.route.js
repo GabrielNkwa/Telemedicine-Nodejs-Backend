@@ -51,11 +51,11 @@ export default async function organizationRoutes(fastify, option) {
         
     );
 
-    fastify.delete(
-        "/organizations/:id", { 
-            preHandler: [
-                fastify.authenticate
-            ] 
-        }, deleteOrganization
-    );
+    // fastify.delete(
+    //     "/organizations/:id", { 
+    //         preHandler: [
+    //             fastify.authenticate
+    //         ] 
+    //     }, deleteOrganization
+    // );
 }
