@@ -14,6 +14,8 @@ import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkActiveRole from "../../middleware/roleStatus.middleware.js";
 
 export default async function organizationRoutes(fastify, option) {
+    const redis = option.redis
+
     fastify.post(
         "/organization/create", 
         { 
@@ -31,7 +33,25 @@ export default async function organizationRoutes(fastify, option) {
             preHandler: [
                 fastify.authenticate
             ] 
-        }, getOrganizations
+        }, 
+        async (request, reply) => {
+            const cacheKey = `organizations:${request.user._id}`;
+
+            // Try cache first
+            const cachedOrgs = await redis.get(cacheKey);
+            if (cachedOrgs) {
+              console.log("============================ CACHED ORGANIZATIONS ==============================");
+              console.log(JSON.parse(cachedOrgs));
+              return reply.code(200).send(JSON.parse(cachedOrgs));
+            }
+            // Otherwise fetch from DB via controller
+            const organizations = await getOrganizations(request, reply);
+            // Cache for 5 minutes
+            const set = await redis.set(cacheKey, JSON.stringify(organizations), "EX", 300);
+            console.log("============================ DB ORGANIZATIONS ==============================");
+            console.log(organizations);
+            return organizations;
+        }
     );
 
     fastify.get(
@@ -39,7 +59,27 @@ export default async function organizationRoutes(fastify, option) {
             preHandler: [
                 fastify.authenticate,
             ] 
-        }, getOrganizationById
+        }, 
+        async (request, reply) => {
+            const cacheKey = `organization:${request.params.id}`;  
+
+            // Try cache first
+            const cachedOrg = await redis.get(cacheKey);
+            if (cachedOrg) {
+              console.log("============================ CACHED ORGANIZATION ==============================");
+              console.log(JSON.parse(cachedOrg));
+              return reply.code(200).send(JSON.parse(cachedOrg));
+            }
+
+            // Otherwise fetch from DB via controller
+            const organization = await getOrganizationById(request, reply);
+            // Cache for 5 minutes
+            await redis.set(cacheKey, JSON.stringify(organization), "EX", 300);
+            console.log("============================ DB ORGANIZATION ==============================");
+            console.log(organization);
+            return organization;
+        }
+
     );
 
     fastify.put(
@@ -47,6 +87,7 @@ export default async function organizationRoutes(fastify, option) {
             preHandler: [fastify.authenticate, checkActiveRole] 
         }, 
         async (request, reply) => {
+            await redis.del(`organization:${request.params.id}`);
             await parseImageUpload(request);
             return updateOrganization(request, reply);
         }, 
@@ -60,7 +101,11 @@ export default async function organizationRoutes(fastify, option) {
                 fastify.authenticate, 
                 checkAdminRole
             ] 
-        }, verifyOrganization
+        }, 
+        async (request, reply) => {
+            await redis.del(`organization:${request.params.id}`);
+            return verifyOrganization(request, reply);
+        }, 
     );
 
     // fastify.delete(

@@ -141,7 +141,9 @@ export const createOrganization = async (request, reply) => {
     // create organization
     const org = new Organization(orgData);
 
-    fs.unlinkSync(request.file.path);
+    if (request.file && request.file.path) {
+      fs.unlinkSync(request.file.path);
+    }
 
     const savedOrg = await org.save();
     reply.code(201).send({ success: true, data: savedOrg });
@@ -153,7 +155,39 @@ export const createOrganization = async (request, reply) => {
 export const updateOrganization = async (request, reply) => {
   try {
     const orgId = request.params.id; // assuming you pass orgId in the route
-    const updates = request.body;
+    const userId = request.user._id; // current logged-in user
+
+    const allowedFields = [
+      "organization_name",
+      "organization_type",
+      "registration_number",
+      "email",
+      "phone_number",
+      "location_address",
+      "location_city",
+      "location_state",
+      "location_country",
+      "postal_code",
+      "website_url",
+      "description",
+      "coordinates_lat",
+      "coordinates_lng",
+      "operating_hours",
+      "tax_id"
+    ];
+
+    const updates = {};
+
+    for (const field of allowedFields) {
+      if (request.body[field] !== undefined) updates[field] = request.body[field];
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return reply.code(400).send({
+        success: false,
+        message: "No valid fields provided"
+      });
+    }
 
     // find existing organization
     const org = await Organization.findOne({ organization_id: orgId });
@@ -162,6 +196,14 @@ export const updateOrganization = async (request, reply) => {
         success: false,
         message: "Organization not found",
       });
+    }
+
+    // 🔹 Authorization check: only creator can update 
+    if (String(org.created_by) !== String(userId)) { 
+      return reply.code(403).send({ 
+        success: false, 
+        message: "You are not authorized to update this organization", 
+      }); 
     }
 
     // 🔹 If a new logo file is provided
@@ -190,7 +232,9 @@ export const updateOrganization = async (request, reply) => {
     );
 
     // clean up local file
-    fs.unlinkSync(request.file.path);
+    if (request.file && request.file.path) {
+      fs.unlinkSync(request.file.path);
+    }
 
     reply.code(200).send({ success: true, data: updatedOrg });
   } catch (err) {
@@ -201,7 +245,7 @@ export const updateOrganization = async (request, reply) => {
 export const getOrganizations = async (request, reply) => {
   try {
     const orgs = await Organization.find({is_verified: true});
-    reply.code(200).send(orgs);
+    return orgs;
   } catch (err) {
     reply.code(500).send({ error: err.message });
   }
@@ -213,7 +257,7 @@ export const getOrganizationById = async (request, reply) => {
 
     const org = await Organization.findOne({ organization_id: orgId });
     if (!org) return reply.code(404).send({ error: "Organization not found" });
-    reply.send(org);
+    return org;
   } catch (err) {
     reply.code(500).send({ error: err.message });
   }
@@ -221,7 +265,7 @@ export const getOrganizationById = async (request, reply) => {
 
 export const deleteOrganization = async (request, reply) => {
   try {
-    const org = await Organization.findByIdAndDelete(request.params.id);
+    const org = await Organization.findOneAndDelete(request.params.id);
     if (!org) return reply.code(404).send({ error: "Organization not found" });
     reply.send({ message: "Organization deleted successfully" });
   } catch (err) {

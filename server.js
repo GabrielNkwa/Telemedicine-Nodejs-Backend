@@ -83,7 +83,7 @@ app.decorate("authenticate", async function (request, reply) {
 // Register routes
 app.register(authRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(emailRoutes, {prefix: "/api/v1" });
-app.register(organizationRoutes, { prefix: "/api/v1" });
+app.register(organizationRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(smsRoutes, { prefix: "/api/v1", redis: redisClient });
 
 // Add request/response logging hooks

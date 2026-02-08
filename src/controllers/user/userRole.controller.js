@@ -39,19 +39,42 @@ export const updateRole = async (request, reply) => {
     if (Object.keys(updateData).length === 0)
       return reply.code(400).send({ error: 'No valid fields provided' });
 
+    // 🔹 Find role 
+    const role = await UserRole.findOne({ role_id }); 
+    
+    if (!role) { 
+      return reply.code(404).send({ 
+        error: 'Role not found' 
+      }); 
+    }
+
+    // 🔹 Ownership check: only creator can update 
+    if (String(role.user_id) !== String(userId)) { 
+      return reply.code(403).send({ 
+        error: 'You are not authorized to update this role' 
+      }); 
+    }
+
     if (updateData.is_primary_role === true) {
       await UserRole.updateMany({ user_id: userId }, { is_primary_role: false });
     }
 
-    const role = await UserRole.findOneAndUpdate(
+    // 🔹 Always set role_status to pending_verification on update 
+    updateData.role_status = 'pending_approval';
+
+    const updatedRole = await UserRole.findOneAndUpdate(
       { role_id, user_id: userId },
       { $set: updateData },
       { new: true }
     );
 
-    if (!role) return reply.code(404).send({ error: 'Role not found' });
+    if (!updatedRole) return reply.code(404).send({ error: 'Role not found' });
 
-    reply.send({ message: 'Role updated successfully', role });
+    reply.code(200).send({ 
+      message: 'Role updated successfully', 
+      updatedRole 
+    });
+
   } catch (err) {
     console.error(err);
     reply.code(500).send({ error: 'Internal Server Error' });
