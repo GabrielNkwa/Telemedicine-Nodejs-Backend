@@ -263,6 +263,16 @@ export const getOrganizationById = async (request, reply) => {
   }
 };
 
+export const getUserOrganisations = async (requet, reply) => {
+  try {
+    const userId = requet.user._id;
+    const orgs = await Organization.find({ created_by: userId });
+    return orgs;
+  } catch (err) {
+    reply.code(500).send({ error: err.message });
+  }
+}
+
 export const deleteOrganization = async (request, reply) => {
   try {
     const org = await Organization.findOneAndDelete(request.params.id);

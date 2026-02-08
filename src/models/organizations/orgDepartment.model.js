@@ -45,10 +45,10 @@ const organizationDepartmentSchema = new mongoose.Schema({
         index: true
     },
 
-    location_within_facility: {
-        type: String,
-        default: null
-    },
+    // location_within_facility: {
+    //     type: String,
+    //     default: null
+    // },
 
     contact_phone: {
         type: String,
@@ -75,15 +75,11 @@ const organizationDepartmentSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-organizationDepartmentSchema.pre("save", function(next) {
+organizationDepartmentSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
+    
 });
 
-// Indexes
-organizationDepartmentSchema.index({ organization_id: 1 });
-organizationDepartmentSchema.index({ department_type: 1 });
-organizationDepartmentSchema.index({ head_of_department: 1 });
 
 const OrganizationDepartment = mongoose.model("OrganizationDepartment", organizationDepartmentSchema);
 

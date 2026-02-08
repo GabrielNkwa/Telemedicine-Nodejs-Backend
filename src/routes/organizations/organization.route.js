@@ -5,8 +5,10 @@ import {
   getOrganizationById,
   updateOrganization,
   verifyOrganization,
+  getUserOrganisations,
   deleteOrganization
 } from "../../controllers/organization/organization.controller.js";
+
 // import { createOrganizationSchema } from "../../schemas/organization.schema.js";
 import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
@@ -84,13 +86,41 @@ export default async function organizationRoutes(fastify, option) {
 
     );
 
+    fastify.get(
+        "/organizations/user", { 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole] 
+        }, 
+        async (request, reply) => {
+            const cacheKey = `user:${request.user._id}:organizations`;
+
+            // Try cache first
+            const cachedOrgs = await redis.get(cacheKey);
+            if (cachedOrgs) {
+              console.log("============================ CACHED USER ORGANIZATIONS ==============================");
+              console.log(JSON.parse(cachedOrgs));
+              return reply.code(200).send(JSON.parse(cachedOrgs));
+            }
+            
+            // // Otherwise fetch from DB via controller
+            const organizations = await getUserOrganisations(request, reply);
+            if (!organizations) return;
+            // Cache for 5 minutes
+            await redis.set(cacheKey, JSON.stringify(organizations), "EX", 300);
+            console.log("============================ DB USER ORGANIZATIONS ==============================");
+            console.log(organizations);
+
+            return organizations;
+        }
+    );
+
     fastify.put(
         "/organizations/:id", { 
-            preHandler: [fastify.authenticate, checkActiveRole] 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole] 
         }, 
         async (request, reply) => {
             await redis.del(`organization:${request.params.id}`);
             await redis.del(`organizations:all`);
+            await redis.del(`user:${request.user._id}:organizations`);
             await parseImageUpload(request);
             return updateOrganization(request, reply);
         }, 
@@ -102,12 +132,14 @@ export default async function organizationRoutes(fastify, option) {
         "/organizations/:id/verify", { 
             preHandler: [
                 fastify.authenticate, 
+                checkUserProfile,
                 checkAdminRole
             ] 
         }, 
         async (request, reply) => {
             await redis.del(`organization:${request.params.id}`);
             await redis.del(`organizations:all`);
+            await redis.del(`user:${request.user._id}:organizations`);
             return verifyOrganization(request, reply);
         }, 
     );
