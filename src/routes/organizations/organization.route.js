@@ -4,17 +4,20 @@ import {
   getOrganizations,
   getOrganizationById,
   updateOrganization,
+  verifyOrganization,
   deleteOrganization
 } from "../../controllers/organization/organization.controller.js";
 // import { createOrganizationSchema } from "../../schemas/organization.schema.js";
 import parseImageUpload from "../../middleware/imageUpload.middleware.js";
-
+import checkAdminRole from "../../middleware/isAdmin.middleware.js";
+import checkUserProfile from "../../middleware/userProfile.middleware.js";
+import checkActiveRole from "../../middleware/roleStatus.middleware.js";
 
 export default async function organizationRoutes(fastify, option) {
     fastify.post(
         "/organization/create", 
         { 
-            preHandler: [ fastify.authenticate ], 
+            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole ], 
         },
         async (request, reply) => {
             await parseImageUpload(request);
@@ -34,14 +37,14 @@ export default async function organizationRoutes(fastify, option) {
     fastify.get(
         "/organizations/:id", { 
             preHandler: [
-                fastify.authenticate
+                fastify.authenticate,
             ] 
         }, getOrganizationById
     );
 
     fastify.put(
         "/organizations/:id", { 
-            preHandler: [fastify.authenticate] 
+            preHandler: [fastify.authenticate, checkActiveRole] 
         }, 
         async (request, reply) => {
             await parseImageUpload(request);
@@ -49,6 +52,15 @@ export default async function organizationRoutes(fastify, option) {
         }, 
         
         
+    );
+
+    fastify.put(
+        "/organizations/:id/verify", { 
+            preHandler: [
+                fastify.authenticate, 
+                checkAdminRole
+            ] 
+        }, verifyOrganization
     );
 
     // fastify.delete(

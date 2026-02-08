@@ -200,8 +200,8 @@ export const updateOrganization = async (request, reply) => {
 
 export const getOrganizations = async (request, reply) => {
   try {
-    const orgs = await Organization.find({is_verfied: true});
-    reply.send(orgs);
+    const orgs = await Organization.find({is_verified: true});
+    reply.code(200).send(orgs);
   } catch (err) {
     reply.code(500).send({ error: err.message });
   }
@@ -228,3 +228,21 @@ export const deleteOrganization = async (request, reply) => {
     reply.code(500).send({ error: err.message });
   }
 };
+
+export const verifyOrganization = async (request, reply) => {
+  try {
+    const orgId = request.params.id;
+
+    const org = await Organization.findOne({ organization_id: orgId });
+    if (!org) return reply.code(404).send({ error: "Organization not found" });
+
+    org.is_verified = true;
+    org.verified_by = request.user._id;
+    org.verified_at = new Date();
+    await org.save();
+
+    reply.send({ success: true, data: org });
+  } catch (err) {
+    reply.code(500).send({ error: err.message });
+  }
+}
