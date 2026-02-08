@@ -4,6 +4,7 @@ import * as userProfileController from "../../controllers/user/userProfile.contr
 import * as userRoleController from "../../controllers/user/userRole.controller.js";
 import * as adminProfileController from "../../controllers/user/adminProfile.controller.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
+import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 
 export default async function userRoutes(fastify, option) {
 
@@ -68,7 +69,7 @@ export default async function userRoutes(fastify, option) {
     return reply.code(200).send(roles);
   });
 
-  fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile] }, async (request, reply) => {
+  fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole] }, async (request, reply) => {
     const result = await userRoleController.approveRole(request, reply);
     // Invalidate cache
     await redis.del(`userRoles:${request.user._id}`);
@@ -116,11 +117,6 @@ export default async function userRoutes(fastify, option) {
     await redis.del(`userProfile:${request.user._id}`);
     return result;
   });
-
-
-  
-
-
   
 
 }
