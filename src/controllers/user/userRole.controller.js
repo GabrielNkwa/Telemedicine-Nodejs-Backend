@@ -63,12 +63,10 @@ export const updateRole = async (request, reply) => {
     updateData.role_status = 'pending_approval';
 
     const updatedRole = await UserRole.findOneAndUpdate(
-      { role_id, user_id: userId },
+      { role_id },
       { $set: updateData },
       { new: true }
     );
-
-    if (!updatedRole) return reply.code(404).send({ error: 'Role not found' });
 
     reply.code(200).send({ 
       message: 'Role updated successfully', 

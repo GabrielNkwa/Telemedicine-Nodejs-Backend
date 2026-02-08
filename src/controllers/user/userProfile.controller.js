@@ -98,7 +98,7 @@ export const createProfile = async (request, reply) => {
 
     console.log("New profile created:", newProfile);
 
-    if (request.file && request.file.path) {
+    if (request.file) {
       fs.unlinkSync(request.file.path);
     }
 
@@ -130,14 +130,6 @@ export const updateProfile = async (request, reply) => {
     const existingProfile = await UserProfile.findOne({ user_id: userId });
     if (!existingProfile) {
       return reply.code(404).send({ success: false, message: "Profile not found" });
-    }
-
-    // 🔹 Ownership check: only creator can update 
-    if (String(existingProfile.user_id) !== String(userId)) { 
-      return reply.code(403).send({ 
-        success: false, 
-        message: "You are not authorized to update this profile" 
-      }); 
     }
 
     console.log("Request body for update:", request.body);

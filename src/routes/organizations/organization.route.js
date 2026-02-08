@@ -35,7 +35,7 @@ export default async function organizationRoutes(fastify, option) {
             ] 
         }, 
         async (request, reply) => {
-            const cacheKey = `organizations:${request.user._id}`;
+            const cacheKey = `organizations:all`;
 
             // Try cache first
             const cachedOrgs = await redis.get(cacheKey);
@@ -73,6 +73,8 @@ export default async function organizationRoutes(fastify, option) {
 
             // Otherwise fetch from DB via controller
             const organization = await getOrganizationById(request, reply);
+            if (!organization) return;
+            
             // Cache for 5 minutes
             await redis.set(cacheKey, JSON.stringify(organization), "EX", 300);
             console.log("============================ DB ORGANIZATION ==============================");
@@ -88,6 +90,7 @@ export default async function organizationRoutes(fastify, option) {
         }, 
         async (request, reply) => {
             await redis.del(`organization:${request.params.id}`);
+            await redis.del(`organizations:all`);
             await parseImageUpload(request);
             return updateOrganization(request, reply);
         }, 
@@ -104,6 +107,7 @@ export default async function organizationRoutes(fastify, option) {
         }, 
         async (request, reply) => {
             await redis.del(`organization:${request.params.id}`);
+            await redis.del(`organizations:all`);
             return verifyOrganization(request, reply);
         }, 
     );
