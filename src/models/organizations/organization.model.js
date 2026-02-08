@@ -13,6 +13,7 @@ const organizationSchema = new mongoose.Schema({
     organization_name: {
         type: String,
         maxlength: 255,
+        unique: true,
         required: true
     },
 
@@ -33,12 +34,12 @@ const organizationSchema = new mongoose.Schema({
         index: true
     },
 
-    parent_organization_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
-        default: null,
-        index: true
-    },
+    // parent_organization_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     ref: "Organization",
+    //     default: null,
+    //     index: true
+    // },
 
     registration_number: {
         type: String,
@@ -150,28 +151,28 @@ const organizationSchema = new mongoose.Schema({
         default: null
     },
 
-    subscription_tier_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "SubscriptionTier",
-        required: true
-    },
+    // subscription_tier_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     ref: "SubscriptionTier",
+    //     required: true
+    // },
 
-    subscription_status: {
-        type: String,
-        enum: ["active", "trial", "suspended", "cancelled"],
-        required: true,
-        index: true
-    },
+    // subscription_status: {
+    //     type: String,
+    //     enum: ["active", "trial", "suspended", "cancelled"],
+    //     required: true,
+    //     index: true
+    // },
 
-    subscription_start_date: {
-        type: Date,
-        default: null
-    },
+    // subscription_start_date: {
+    //     type: Date,
+    //     default: null
+    // },
 
-    subscription_end_date: {
-        type: Date,
-        default: null
-    },
+    // subscription_end_date: {
+    //     type: Date,
+    //     default: null
+    // },
 
     created_by: {
         type: mongoose.Schema.Types.ObjectId,
@@ -192,9 +193,8 @@ const organizationSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-organizationSchema.pre("save", function(next) {
+organizationSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 
