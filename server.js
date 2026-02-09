@@ -85,7 +85,7 @@ app.register(authRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(emailRoutes, {prefix: "/api/v1" });
 app.register(organizationRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(smsRoutes, { prefix: "/api/v1", redis: redisClient });
-app.register(organizationDepartmentRoutes, { prefix: "/api/v1/organization", redis: redisClient });
+app.register(organizationDepartmentRoutes, { prefix: "/api/v1", redis: redisClient });
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (req, reply) => {

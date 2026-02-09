@@ -6,8 +6,11 @@ import {
     deleteDepartment
 } from "../../controllers/organization/orgDepartment.controller.js";
 import { checkOrganization } from "../../middleware/checkOrg.middleware.js";
+import {getOrgCheck} from "../../middleware/getOrganization.middleware.js";
 
-export default async function organizationDepartmentRoutes(fastify, options) {
+export default async function organizationDepartmentRoutes(fastify, option) {
+    const redis = option.redis;
+    
     // Schema for creating a department
     const createDepartmentSchema = {
         body: {
@@ -39,7 +42,9 @@ export default async function organizationDepartmentRoutes(fastify, options) {
     const updateDepartmentSchema = {
         body: {
         type: "object",
+        // required: [ "organization_id"],
         properties: {
+            // organization_id: { type: "string", minLength: 1 },
             department_name: { type: "string", maxLength: 200 },
             department_type: {
             type: "string",
@@ -60,32 +65,87 @@ export default async function organizationDepartmentRoutes(fastify, options) {
         }
     };
 
-  // Routes with validation
+    // Routes with validation
     fastify.post("/departments/create", { 
         preHandler: [fastify.authenticate, checkOrganization],
         schema: createDepartmentSchema  
-        }, createDepartment
+        }, 
+        async (request, reply) => {
+            await redis.del(`departments:${request.organization_id}`); // Invalidate cache for department list
+            await redis.del(`department:${request.organization_id}:${request.params.id}`);
+            await createDepartment(request, reply);
+        }
     );
 
-    fastify.get("/departments", {
-            preHandler: [fastify.authenticate]
-        }, getDepartments
+    fastify.get("/departments/org/:organization_id", {
+            preHandler: [fastify.authenticate, getOrgCheck]
+        }, 
+        async (request, reply) => {
+            const cacheKey = `departments:${request.params.organization_id}`;
+            try {
+                // Check Redis cache first
+                const cachedData = await redis.get(cacheKey);
+                if (cachedData) {
+                    console.log("========== Cached departments =========")
+                    console.log(JSON.parse(cachedData))
+                    return JSON.parse(cachedData);
+                }
+
+                // If not in cache, fetch from database
+                const departments = await getDepartments(request, reply);
+                // Store the result in Redis cache for 5 minutes
+                await redis.set(cacheKey, JSON.stringify(departments), 'EX', 300);
+                console.log("========== DB departments =========")
+                console.log(departments)
+                return departments;
+
+            } catch (error) {
+                console.error("Redis error:", error);
+            }
+        }
     );
 
-    fastify.get("/departments/:id", {
+    fastify.get("/departments/:organization_id/:id", {
         preHandler: [fastify.authenticate]
-        }, getDepartmentById
+        }, 
+        async (request, reply) => {
+            const cacheKey = `department:${request.params.organization_id}:${request.params.id}`;
+            try {
+                // Check Redis cache first
+                const cachedData = await redis.get(cacheKey);
+                if (cachedData) {
+                    console.log("========== Cached department =========")
+                    console.log(JSON.parse(cachedData))
+                    return JSON.parse(cachedData);
+                }
+                
+                // If not in cache, fetch from database
+                const department = await getDepartmentById(request, reply);
+                // Store the result in Redis cache for 5 minutes
+                await redis.set(cacheKey, JSON.stringify(department), 'EX', 300);
+                console.log("========== DB department =========")
+                console.log(department)
+                return department;
+            } catch (error) {
+                console.error("Redis error:", error);
+            }
+        }
     );
 
-    fastify.put("/departments/:id", { 
+    fastify.put("/departments/:id/update", { 
         preHandler: [fastify.authenticate, checkOrganization],
         schema: updateDepartmentSchema 
-        }, updateDepartment
+        }, 
+        async (request, reply) => {
+            await redis.del(`departments:${request.organization_id}`); // Invalidate cache for department list
+            await redis.del(`department:${request.organization_id}:${request.params.id}`);
+            return await updateDepartment(request, reply);
+        }
     );
 
-    fastify.delete("/departments/:id", {
-        preHandler: [fastify.authenticate, checkOrganization]
-        }, deleteDepartment
-    );
+    // fastify.delete("/departments/:id/delete", {
+    //     preHandler: [fastify.authenticate, checkOrganization]
+    //     }, deleteDepartment
+    // );
 }
 

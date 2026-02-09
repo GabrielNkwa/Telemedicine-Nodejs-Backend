@@ -1,11 +1,18 @@
 import OrganizationDepartment from "../../models/organizations/orgDepartment.model.js";
 import Organization from "../../models/organizations/organization.model.js";
 
-// {
-//   "department_name": "Cardiology Unit",
-//   "department_type": "cardiology",
-//   "contact_phone": "+2348012345678",
-//   "contact_email": "cardiology@hospital.org"
+/// {
+//   "_id":"698908d2bf964b0510fa20a3",
+//   "organization_id":"6987bdc870cc8b3c3b582999",
+//   "department_name":"Cardiology Unit",
+//   "department_type":"cardiology",
+//   "head_of_department":"697b00f47c197b60eeb60b4a",
+//   "contact_phone":"+2348012345678",
+//   "contact_email":"cardiology@hospital.org",
+//   "department_id":"bb09128a-cb84-4207-af0d-e913b29250a4",
+//   "created_at":"2026-02-08T22:06:10.785Z",
+//   "updated_at":"2026-02-08T22:06:10.804Z",
+//   "__v":0
 // }
 
 
@@ -32,10 +39,9 @@ export const createDepartment = async (request, reply) => {
 // Get all departments
 export const getDepartments = async (request, reply) => {
   try {
-    const departments = await OrganizationDepartment.find()
-      .populate("organization_id")
-      .populate("head_of_department");
-    reply.send(departments);
+    const {organization_id} = request.params;
+    const departments = await OrganizationDepartment.find({organization_id: organization_id});
+    return departments;
   } catch (error) {
     reply.code(500).send({ error: error.message });
   }
@@ -44,15 +50,17 @@ export const getDepartments = async (request, reply) => {
 // Get a department by ID
 export const getDepartmentById = async (request, reply) => {
   try {
-    const department = await OrganizationDepartment.findById(request.params.id)
-      .populate("organization_id")
-      .populate("head_of_department");
+    const {organization_id} = request.params;
+    const {id} = request.params;
+
+    // First verify the department belongs to the user's organization
+    const department = await OrganizationDepartment.findOne({ organization_id: organization_id, _id: id });
 
     if (!department) {
       return reply.code(404).send({ error: "Department not found" });
     }
 
-    reply.send(department);
+    return department;
   } catch (error) {
     reply.code(500).send({ error: error.message });
   }
@@ -61,17 +69,18 @@ export const getDepartmentById = async (request, reply) => {
 // Update a department
 export const updateDepartment = async (request, reply) => {
   try {
-    const department = await OrganizationDepartment.findByIdAndUpdate(
-      request.params.id,
-      request.body,
-      { new: true, runValidators: true }
-    );
-
+    // First verify the department belongs to the user's organization
+    const {id} = request.params;
+    const department = await OrganizationDepartment.findById({_id: id})
+    const data = request.body;
+    
     if (!department) {
       return reply.code(404).send({ error: "Department not found" });
     }
-
-    reply.send(department);
+    
+    const updatedDepartment = await OrganizationDepartment.findByIdAndUpdate(id, data, { new: true });
+    
+    reply.code(200).send(updatedDepartment);
   } catch (error) {
     reply.code(400).send({ error: error.message });
   }
@@ -80,12 +89,18 @@ export const updateDepartment = async (request, reply) => {
 // Delete a department
 export const deleteDepartment = async (request, reply) => {
   try {
-    const department = await OrganizationDepartment.findByIdAndDelete(request.params.id);
-
+    // First verify the department belongs to the user's organization
+    const department = await OrganizationDepartment.findById(request.params.id);
     if (!department) {
       return reply.code(404).send({ error: "Department not found" });
     }
-
+    
+    if (String(department.organization_id) !== String(request.organization_id)) {
+      return reply.code(403).send({ error: "Not authorized to delete this department" });
+    }
+    
+    const deletedDepartment = await OrganizationDepartment.findByIdAndDelete(request.params.id);
+    
     reply.send({ message: "Department deleted successfully" });
   } catch (error) {
     reply.code(500).send({ error: error.message });

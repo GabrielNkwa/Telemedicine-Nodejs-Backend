@@ -7,14 +7,18 @@ export async function checkOrganization(request, reply) {
 
     const {organization_id} =  request.body;
 
+    if (!organization_id) {
+      return reply.code(400).send({ error: "Organization ID is required" });
+    }
+
     // Find the organization created by this user
     const organization = await Organization.findOne({ 
       created_by: userId, 
       _id: organization_id 
     });
-
+    
     if (!organization) {
-      return reply.code(403).send({ error: "User does not belong to an organization" });
+      return reply.code(403).send({ error: "You are not authorized to manage this organization" });
     }
 
     // Attach organization_id to request for downstream handlers

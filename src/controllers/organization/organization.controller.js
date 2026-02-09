@@ -263,9 +263,9 @@ export const getOrganizationById = async (request, reply) => {
   }
 };
 
-export const getUserOrganisations = async (requet, reply) => {
+export const getUserOrganisations = async (request, reply) => {
   try {
-    const userId = requet.user._id;
+    const userId = request.user._id;
     const orgs = await Organization.find({ created_by: userId });
     return orgs;
   } catch (err) {
