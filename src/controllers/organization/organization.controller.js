@@ -277,7 +277,7 @@ export const deleteOrganization = async (request, reply) => {
   try {
     const userId = request.user._id;
     const orgId = request.params.id;
-    const org = await Organization.findOneAndDelete({orgId, created_by: userId});
+    const org = await Organization.findOneAndDelete({ organization_id: orgId, created_by: userId });
     if (!org) return reply.code(404).send({ error: "Organization not found" });
     reply.send({ message: "Organization deleted successfully" });
   } catch (err) {

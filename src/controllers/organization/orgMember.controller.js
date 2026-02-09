@@ -1,3 +1,13 @@
+// {
+//   "organization_id": "6987bdc870cc8b3c3b582999",
+//   "user_id": "697b00f47c197b60eeb60b4a",
+//   "role_in_organization": "doctor",
+//   "permissions": ["view_patients", "update_records"],
+//   "employment_type": "full_time",
+//   "status": "active"
+// }
+
+
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 import Organization from "../../models/organizations/organization.model.js";
 
@@ -41,7 +51,7 @@ export const getMembers = async (request, reply) => {
         }
 
         const members = await OrganizationMember.find({ organization_id });
-        reply.send(members);
+        return members;
     } catch (error) {
         reply.code(500).send({ error: error.message });
     }
@@ -59,13 +69,15 @@ export const getMemberById = async (request, reply) => {
         return reply.code(403).send({ error: "Not authorized to view members of this organization" });
         }
         
-        const member = await OrganizationMember.findById(id).populate("user_id", "name email");
+        const member = await OrganizationMember
+            .findOne({ _id: id, organization_id })
+            .populate("user_id", "name email");
 
         if (!member) {
         return reply.code(404).send({ error: "Member not found" });
         }
 
-        reply.send(member);
+        return member;
     } catch (error) {
         reply.code(500).send({ error: error.message });
     }
@@ -84,7 +96,12 @@ export const updateMember = async (request, reply) => {
         return reply.code(403).send({ error: "Not authorized to update members of this organization" });
         }
 
-        const updatedMember = await OrganizationMember.findByIdAndUpdate(id, data, { new: true });
+        const updatedMember = await OrganizationMember.findOneAndUpdate(
+            { _id: id, organization_id },
+            data,
+            { new: true, runValidators: true }
+        );
+
         if (!updatedMember) {
         return reply.code(404).send({ error: "Member not found" });
         }
@@ -107,7 +124,7 @@ export const deleteMember = async (request, reply) => {
         return reply.code(403).send({ error: "Not authorized to delete members of this organization" });
         }
 
-        const deletedMember = await OrganizationMember.findByIdAndDelete(id);
+        const deletedMember = await OrganizationMember.findOneAndDelete({ _id: id, organization_id });
 
         if (!deletedMember) {
         return reply.code(404).send({ error: "Member not found" });

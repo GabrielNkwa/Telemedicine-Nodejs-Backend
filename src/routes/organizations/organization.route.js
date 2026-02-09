@@ -25,6 +25,8 @@ export default async function organizationRoutes(fastify, option) {
         },
         async (request, reply) => {
             await parseImageUpload(request);
+            await redis.del(`organizations:all`);
+            await redis.del(`user:${request.user._id}:organizations`);
             return createOrganization(request, reply);
         }, 
         
@@ -49,7 +51,7 @@ export default async function organizationRoutes(fastify, option) {
             // Otherwise fetch from DB via controller
             const organizations = await getOrganizations(request, reply);
             // Cache for 5 minutes
-            const set = await redis.set(cacheKey, JSON.stringify(organizations), "EX", 300);
+            const set = await redis.set(cacheKey, JSON.stringify(organizations), "EX", 3600);
             console.log("============================ DB ORGANIZATIONS ==============================");
             console.log(organizations);
             return organizations;
@@ -75,7 +77,7 @@ export default async function organizationRoutes(fastify, option) {
             const organizations = await getUserOrganisations(request, reply);
             if (!organizations) return;
             // Cache for 5 minutes
-            await redis.set(cacheKey, JSON.stringify(organizations), "EX", 300);
+            await redis.set(cacheKey, JSON.stringify(organizations), "EX", 3600);
             console.log("============================ DB USER ORGANIZATIONS ==============================");
             console.log(organizations);
 
@@ -105,7 +107,7 @@ export default async function organizationRoutes(fastify, option) {
             if (!organization) return;
             
             // Cache for 5 minutes
-            await redis.set(cacheKey, JSON.stringify(organization), "EX", 300);
+            await redis.set(cacheKey, JSON.stringify(organization), "EX", 3600);
             console.log("============================ DB ORGANIZATION ==============================");
             console.log(organization);
             return organization;

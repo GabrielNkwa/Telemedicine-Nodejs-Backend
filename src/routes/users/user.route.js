@@ -63,7 +63,7 @@ export default async function userRoutes(fastify, option) {
     // Otherwise fetch from DB 
     const roles = await userRoleController.getUserRoles(request, reply); 
     // Cache for 5 minutes 
-    await redis.set(cacheKey, JSON.stringify(roles), "EX", 300);
+    await redis.set(cacheKey, JSON.stringify(roles), "EX", 3600);
     console.log("============================ DB ROLES ==============================");
     console.log(roles);
     return reply.code(200).send(roles);
@@ -97,7 +97,7 @@ export default async function userRoutes(fastify, option) {
     console.log("============================ DB PROFILE ==============================");
     console.log(profile);
     // Cache for 5 minutes
-    await redis.set(cacheKey, JSON.stringify(profile), "EX", 300);
+    await redis.set(cacheKey, JSON.stringify(profile), "EX", 3600);
     return profile;
   });
 

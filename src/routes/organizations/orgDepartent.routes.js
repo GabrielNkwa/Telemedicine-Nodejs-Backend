@@ -92,8 +92,8 @@ export default async function organizationDepartmentRoutes(fastify, option) {
 
             // If not in cache, fetch from database
             const departments = await getDepartments(request, reply);
-            // Store the result in Redis cache for 5 minutes
-            await redis.set(cacheKey, JSON.stringify(departments), 'EX', 300);
+            // Store the result in Redis cache for 1 hour
+            await redis.set(cacheKey, JSON.stringify(departments), 'EX', 3600);
             console.log("========== DB departments =========")
             console.log(departments)
             return departments;
@@ -116,8 +116,8 @@ export default async function organizationDepartmentRoutes(fastify, option) {
             
             // If not in cache, fetch from database
             const department = await getDepartmentById(request, reply);
-            // Store the result in Redis cache for 5 minutes
-            await redis.set(cacheKey, JSON.stringify(department), 'EX', 300);
+            // Store the result in Redis cache for 1 hour
+            await redis.set(cacheKey, JSON.stringify(department), 'EX', 3600);
             console.log("========== DB department =========")
             console.log(department)
             return department;

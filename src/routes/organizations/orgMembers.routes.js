@@ -5,8 +5,12 @@ import {
     updateMember,
     deleteMember
 } from "../../controllers/organization/orgMember.controller.js";
+import checkUserProfile from "../../middleware/userProfile.middleware.js";
+import checkActiveRole from "../../middleware/roleStatus.middleware.js";
 
-export default async function organizationMemberRoutes(fastify, options) {
+export default async function organizationMemberRoutes(fastify, option) {
+    const redis = option.redis;
+
     // Schema for creating a member
     const createMemberSchema = {
         body: {
@@ -33,23 +37,77 @@ export default async function organizationMemberRoutes(fastify, options) {
     };
 
     fastify.post("/organizations/:organization_id/members/create", {
-        preHandler: [fastify.authenticate],
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole],
         schema: createMemberSchema
-    }, createMember);
+    }, 
+    async (request, reply) => {
+        // Invalidate Redis cache for members list of this organization
+        await redis.del(`org:${request.params.organization_id}:members`);
+        return await createMember(request, reply);
+    });
 
     fastify.get("/organizations/:organization_id/members", {
-        preHandler: [fastify.authenticate]
-    }, getMembers);
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+    }, 
+    async (request, reply) => {
+        const cacheKey = `org:${request.params.organization_id}:members`;
+        
+        // Check Redis cache first
+        const cachedMembers = await redis.get(cacheKey);
+        if (cachedMembers) {
+            console.log("========== Cache HIT: members from database ==========");
+            console.log(JSON.parse(cachedMembers));
+            return reply.send(JSON.parse(cachedMembers));
+        }
 
-    fastify.get("/members/organization_id/:id", {
-        preHandler: [fastify.authenticate]
-    }, getMemberById);
+        // If not in cache, fetch from database
+        const members = await getMembers(request, reply);
+        console.log("========== DB HIT: members from database ==========");
+        console.log(members);
+        // Store in Redis cache for future requests (1 hour expiration)
+        await redis.set(cacheKey, JSON.stringify(members), 'EX', 3600);
+        return members;
+    });
 
-    fastify.put("/members/organization_id/:id/update", {
-        preHandler: [fastify.authenticate]
-    }, updateMember);
+    fastify.get("/organizations/:organization_id/members/:id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+    }, 
+    async (request, reply) => {
+        const cacheKey = `org:${request.params.organization_id}:member:${request.params.id}`
+        // Check Redis cache first
+        const cachedMember = await redis.get(cacheKey);
+        if (cachedMember) {
+            console.log("========== Cache HIT: member from database ==========");
+            console.log(JSON.parse(cachedMember));
+            return reply.send(JSON.parse(cachedMember));
+        }
+        
+        // If not in cache, fetch from database
+        const member = await getMemberById(request, reply);
+        console.log("========== DB HIT: member from database ==========");
+        console.log(member);
+        // Store in Redis cache for future requests (1 hour expiration)
+        await redis.set(cacheKey, JSON.stringify(member), 'EX', 3600);
+        return member;
+    });
 
-    fastify.delete("/members/organization_id/:id/delete", {
-        preHandler: [fastify.authenticate]
-    }, deleteMember);
+    fastify.put("/organizations/:organization_id/members/:id/update", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+    }, 
+    async (request, reply) => {
+        // Invalidate Redis cache for this member and members list of this organization
+        await redis.del(`org:${request.params.organization_id}:member:${request.params.id}`);
+        await redis.del(`org:${request.params.organization_id}:members`);
+        return await updateMember(request, reply);
+    });
+
+    fastify.delete("/organizations/:organization_id/members/:id/delete", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+    }, 
+    async (request, reply) => {
+        // Invalidate Redis cache for this member and members list of this organization
+        await redis.del(`org:${request.params.organization_id}:member:${request.params.id}`);
+        await redis.del(`org:${request.params.organization_id}:members`);
+        return await deleteMember(request, reply);
+    });
 }

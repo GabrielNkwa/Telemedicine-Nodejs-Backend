@@ -71,19 +71,10 @@ const organizationMemberSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-organizationMemberSchema.pre("save", function(next) {
+organizationMemberSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
-// Indexes
-// organizationMemberSchema.index({ organization_id: 1 });
-organizationMemberSchema.index({ user_id: 1 });
-organizationMemberSchema.index({ status: 1 });
-
-// Composite indexes
-organizationMemberSchema.index({ organization_id: 1, user_id: 1 });
-organizationMemberSchema.index({ user_id: 1, status: 1 });
 
 const OrganizationMember = mongoose.model("OrganizationMember", organizationMemberSchema);
 
