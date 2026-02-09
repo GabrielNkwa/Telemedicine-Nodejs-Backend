@@ -20,6 +20,7 @@ import organizationRoutes from './src/routes/organizations/organization.route.js
 import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
 import organizationDepartmentRoutes from './src/routes/organizations/orgDepartent.routes.js';
+import organizationMemberRoutes from './src/routes/organizations/orgMembers.routes.js';
 
 // import { initRealtimecomm } from './src/services'
 
@@ -35,10 +36,7 @@ await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
 await app.register(bcryptPlugin);
 await app.register(helmet, { contentSecurityPolicy: false });
 await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
-await app.register(fastifyCookie, {
-  secret: process.env.JWT_SECRET,
-  hook: "onRequest"
-});
+await app.register(fastifyCookie, { secret: process.env.JWT_SECRET, hook: "onRequest" });
 
 // Rate Limiter setup 
 const rateLimiter = new RateLimiterRedis({
@@ -86,6 +84,7 @@ app.register(emailRoutes, {prefix: "/api/v1" });
 app.register(organizationRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(smsRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(organizationDepartmentRoutes, { prefix: "/api/v1", redis: redisClient });
+app.register(organizationMemberRoutes, { prefix: "/api/v1", redis: redisClient });
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (req, reply) => {
