@@ -17,9 +17,8 @@ export async function getOrgCheck(request, reply) {
       _id: organization_id 
     });
     
-    if (!organization) {
-      return reply.code(403).send({ error: "You are not authorized to manage this organization" });
-    }
+    console.log(`User ${userId} belongs to organization ${organization._id}`);    
+    request.organization_id = organization_id;
 
     if (organization) {
       console.log(`User ${userId} belongs to organization ${organization._id}`);

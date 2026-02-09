@@ -72,7 +72,6 @@ export default async function organizationDepartmentRoutes(fastify, option) {
         }, 
         async (request, reply) => {
             await redis.del(`departments:${request.organization_id}`); // Invalidate cache for department list
-            await redis.del(`department:${request.organization_id}:${request.params.id}`);
             await createDepartment(request, reply);
         }
     );
@@ -82,26 +81,22 @@ export default async function organizationDepartmentRoutes(fastify, option) {
         }, 
         async (request, reply) => {
             const cacheKey = `departments:${request.params.organization_id}`;
-            try {
-                // Check Redis cache first
-                const cachedData = await redis.get(cacheKey);
-                if (cachedData) {
-                    console.log("========== Cached departments =========")
-                    console.log(JSON.parse(cachedData))
-                    return JSON.parse(cachedData);
-                }
-
-                // If not in cache, fetch from database
-                const departments = await getDepartments(request, reply);
-                // Store the result in Redis cache for 5 minutes
-                await redis.set(cacheKey, JSON.stringify(departments), 'EX', 300);
-                console.log("========== DB departments =========")
-                console.log(departments)
-                return departments;
-
-            } catch (error) {
-                console.error("Redis error:", error);
+            
+            // Check Redis cache first
+            const cachedData = await redis.get(cacheKey);
+            if (cachedData) {
+                console.log("========== Cached departments =========")
+                console.log(JSON.parse(cachedData))
+                return JSON.parse(cachedData);
             }
+
+            // If not in cache, fetch from database
+            const departments = await getDepartments(request, reply);
+            // Store the result in Redis cache for 5 minutes
+            await redis.set(cacheKey, JSON.stringify(departments), 'EX', 300);
+            console.log("========== DB departments =========")
+            console.log(departments)
+            return departments;
         }
     );
 
@@ -110,25 +105,23 @@ export default async function organizationDepartmentRoutes(fastify, option) {
         }, 
         async (request, reply) => {
             const cacheKey = `department:${request.params.organization_id}:${request.params.id}`;
-            try {
-                // Check Redis cache first
-                const cachedData = await redis.get(cacheKey);
-                if (cachedData) {
-                    console.log("========== Cached department =========")
-                    console.log(JSON.parse(cachedData))
-                    return JSON.parse(cachedData);
-                }
-                
-                // If not in cache, fetch from database
-                const department = await getDepartmentById(request, reply);
-                // Store the result in Redis cache for 5 minutes
-                await redis.set(cacheKey, JSON.stringify(department), 'EX', 300);
-                console.log("========== DB department =========")
-                console.log(department)
-                return department;
-            } catch (error) {
-                console.error("Redis error:", error);
+            
+            // Check Redis cache first
+            const cachedData = await redis.get(cacheKey);
+            if (cachedData) {
+                console.log("========== Cached department =========")
+                console.log(JSON.parse(cachedData))
+                return JSON.parse(cachedData);
             }
+            
+            // If not in cache, fetch from database
+            const department = await getDepartmentById(request, reply);
+            // Store the result in Redis cache for 5 minutes
+            await redis.set(cacheKey, JSON.stringify(department), 'EX', 300);
+            console.log("========== DB department =========")
+            console.log(department)
+            return department;
+           
         }
     );
 
