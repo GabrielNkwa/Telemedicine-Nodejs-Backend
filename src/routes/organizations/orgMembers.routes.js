@@ -41,6 +41,10 @@ export default async function organizationMemberRoutes(fastify, option) {
         schema: createMemberSchema
     }, 
     async (request, reply) => {
+        if (request.body.organization_id && request.body.organization_id !== request.params.organization_id) {
+            return reply.code(400).send({ error: "organization_id must match the URL parameter" });
+        }
+        request.body.organization_id = request.params.organization_id;
         // Invalidate Redis cache for members list of this organization
         await redis.del(`org:${request.params.organization_id}:members`);
         return await createMember(request, reply);
@@ -62,6 +66,7 @@ export default async function organizationMemberRoutes(fastify, option) {
 
         // If not in cache, fetch from database
         const members = await getMembers(request, reply);
+        if (reply.sent) return;
         console.log("========== DB HIT: members from database ==========");
         console.log(members);
         // Store in Redis cache for future requests (1 hour expiration)
@@ -84,6 +89,7 @@ export default async function organizationMemberRoutes(fastify, option) {
         
         // If not in cache, fetch from database
         const member = await getMemberById(request, reply);
+        if (reply.sent) return;
         console.log("========== DB HIT: member from database ==========");
         console.log(member);
         // Store in Redis cache for future requests (1 hour expiration)

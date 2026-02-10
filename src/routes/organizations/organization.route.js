@@ -14,6 +14,7 @@ import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkActiveRole from "../../middleware/roleStatus.middleware.js";
+import Organization from "../../models/organizations/organization.model.js";
 
 export default async function organizationRoutes(fastify, option) {
     const redis = option.redis
@@ -140,9 +141,12 @@ export default async function organizationRoutes(fastify, option) {
             ] 
         }, 
         async (request, reply) => {
+            const org = Organization.findOne({ organization_id: request.params.id }, "created_by");
+            if (org?.created_by) {
+                await redis.del(`user:${org.created_by}:organizations`);
+            }
             await redis.del(`organization:${request.params.id}`);
             await redis.del(`organizations:all`);
-            await redis.del(`user:${request.user._id}:organizations`);
             return verifyOrganization(request, reply);
         }, 
     );
