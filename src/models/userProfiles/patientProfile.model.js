@@ -121,15 +121,9 @@ const patientProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-patientProfileSchema.pre("save", function(next) {
+patientProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
-
-// Indexes
-patientProfileSchema.index({ user_id: 1 }, { unique: true });
-patientProfileSchema.index({ primary_doctor_id: 1 });
-patientProfileSchema.index({ preferred_pharmacy_id: 1 });
 
 const PatientProfile = mongoose.model("PatientProfile", patientProfileSchema);
 

@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
-const nurseProfileSchema = new mongoose.Schema({
-    nurse_profile_id: {
+const pharmacistProfileSchema = new mongoose.Schema({
+    pharmacist_profile_id: {
         type: String,
         default: uuidv4,   // auto-generate UUID
         unique: true,
@@ -24,15 +24,15 @@ const nurseProfileSchema = new mongoose.Schema({
         required: true
     },
 
-    license_type: {
-        type: String,
-        enum: ["RN", "LPN", "NP", "CNS", "CRNA", "CNM"],
-        required: true,
-        index: true
-    },
-
     license_expiry_date: {
         type: Date,
+        required: true
+    },
+
+    pharmacy_organization_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Organization", // foreign key reference to Organization model
+        index: true,
         required: true
     },
 
@@ -51,11 +51,9 @@ const nurseProfileSchema = new mongoose.Schema({
         default: []
     },
 
-    works_under_doctor_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "DoctorProfile",
-        default: null,
-        index: true
+    can_prescribe: {
+        type: Boolean,
+        default: false
     },
 
     credentials_verified: {
@@ -76,17 +74,10 @@ const nurseProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-nurseProfileSchema.pre("save", function(next) {
+pharmacistProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
-// Indexes
-nurseProfileSchema.index({ user_id: 1 }, { unique: true });
-nurseProfileSchema.index({ license_number: 1 }, { unique: true });
-nurseProfileSchema.index({ license_type: 1 });
-nurseProfileSchema.index({ works_under_doctor_id: 1 });
+const PharmacistProfile = mongoose.model("PharmacistProfile", pharmacistProfileSchema);
 
-const NurseProfile = mongoose.model("NurseProfile", nurseProfileSchema);
-
-export default NurseProfile;
+export default PharmacistProfile;

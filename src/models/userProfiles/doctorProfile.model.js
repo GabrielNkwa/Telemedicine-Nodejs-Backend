@@ -156,18 +156,9 @@ const doctorProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-doctorProfileSchema.pre("save", function(next) {
+doctorProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
-
-// Indexes
-doctorProfileSchema.index({ user_id: 1 }, { unique: true });
-doctorProfileSchema.index({ license_number: 1 }, { unique: true });
-doctorProfileSchema.index({ specialization: 1 });
-doctorProfileSchema.index({ credentials_verified: 1 });
-doctorProfileSchema.index({ rating_average: 1 });
-doctorProfileSchema.index({ is_accepting_patients: 1 });
 
 const DoctorProfile = mongoose.model("DoctorProfile", doctorProfileSchema);
 

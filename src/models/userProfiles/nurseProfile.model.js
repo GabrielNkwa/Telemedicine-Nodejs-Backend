@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
-const pharmacistProfileSchema = new mongoose.Schema({
-    pharmacist_profile_id: {
+const nurseProfileSchema = new mongoose.Schema({
+    nurse_profile_id: {
         type: String,
         default: uuidv4,   // auto-generate UUID
         unique: true,
@@ -24,15 +24,15 @@ const pharmacistProfileSchema = new mongoose.Schema({
         required: true
     },
 
-    license_expiry_date: {
-        type: Date,
-        required: true
+    license_type: {
+        type: String,
+        enum: ["RN", "LPN", "NP", "CNS", "CRNA", "CNM"],
+        required: true,
+        index: true
     },
 
-    pharmacy_organization_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization", // foreign key reference to Organization model
-        index: true,
+    license_expiry_date: {
+        type: Date,
         required: true
     },
 
@@ -51,9 +51,11 @@ const pharmacistProfileSchema = new mongoose.Schema({
         default: []
     },
 
-    can_prescribe: {
-        type: Boolean,
-        default: false
+    works_under_doctor_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "DoctorProfile",
+        default: null,
+        index: true
     },
 
     credentials_verified: {
@@ -74,16 +76,10 @@ const pharmacistProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-pharmacistProfileSchema.pre("save", function(next) {
+nurseProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
-// Indexes
-pharmacistProfileSchema.index({ user_id: 1 }, { unique: true });
-pharmacistProfileSchema.index({ license_number: 1 }, { unique: true });
-pharmacistProfileSchema.index({ pharmacy_organization_id: 1 });
+const NurseProfile = mongoose.model("NurseProfile", nurseProfileSchema);
 
-const PharmacistProfile = mongoose.model("PharmacistProfile", pharmacistProfileSchema);
-
-export default PharmacistProfile;
+export default NurseProfile;

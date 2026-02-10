@@ -1,0 +1,126 @@
+import CounselorProfile from "../../models/userProfiles/counselorProfile.model.js";
+
+// Create counselor profile
+export async function createCounselorProfile(request, reply) {
+    try {
+        const {
+            user_id,
+            license_number,
+            license_type,
+            license_expiry_date,
+            specializations,
+            approach_methods,
+            years_of_experience,
+            treats_age_groups,
+            consultation_fee,
+            consultation_duration_minutes,
+            languages_spoken,
+        } = request.body;
+
+        // Required field validation
+        if (!user_id || !license_number || !license_type || !license_expiry_date || !years_of_experience || !consultation_fee) {
+            return reply.code(400).send({ error: "Missing required fields" });
+        }
+
+        const newProfile = new CounselorProfile({
+            user_id,
+            license_number,
+            license_type,
+            license_expiry_date,
+            specializations,
+            approach_methods,
+            years_of_experience,
+            treats_age_groups,
+            consultation_fee,
+            consultation_duration_minutes,
+            languages_spoken,
+        });
+
+        const savedProfile = await newProfile.save();
+        return reply.code(201).send(savedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Get counselor profile by user_id
+export async function getCounselorProfile(request, reply) {
+    try {
+        const { userId } = request.params;
+        const profile = await CounselorProfile.findOne({ user_id: userId });
+
+        if (!profile) {
+            return reply.code(404).send({ error: "Counselor profile not found" });
+        }
+
+        return reply.send(profile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Update counselor profile (safe fields only)
+export async function updateCounselorProfile(request, reply) {
+    try {
+        const { profileId } = request.params;
+        const allowedUpdates = [
+            "specializations",
+            "approach_methods",
+            "years_of_experience",
+            "treats_age_groups",
+            "consultation_fee",
+            "consultation_duration_minutes",
+            "languages_spoken"
+        ];
+
+        const updates = {};
+        for (const key of allowedUpdates) {
+            if (request.body[key] !== undefined) {
+                updates[key] = request.body[key];
+            }
+        }
+
+        updates.updated_at = Date.now();
+
+        const updatedProfile = await CounselorProfile.findByIdAndUpdate(profileId, updates, { new: true });
+
+        if (!updatedProfile) {
+            return reply.code(404).send({ error: "Counselor profile not found" });
+        }
+
+        return reply.send(updatedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Verify counselor credentials (restricted to admins)
+export async function verifyCounselorProfile(request, reply) {
+    try {
+        const { profileId } = request.params;
+        const { verified_by } = request.user._id;
+
+        const updatedProfile = await CounselorProfile.findByIdAndUpdate(
+        profileId,
+        {
+            credentials_verified: true,
+            verified_by,
+            verified_at: new Date(),
+            updated_at: Date.now(),
+        },
+        { new: true }
+        );
+
+        if (!updatedProfile) {
+        return reply.code(404).send({ error: "Counselor profile not found" });
+        }
+
+        return reply.send(updatedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}

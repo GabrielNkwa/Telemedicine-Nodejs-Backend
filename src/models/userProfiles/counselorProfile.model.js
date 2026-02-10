@@ -90,16 +90,9 @@ const counselorProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-counselorProfileSchema.pre("save", function(next) {
+counselorProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
-
-// Indexes
-counselorProfileSchema.index({ user_id: 1 }, { unique: true });
-counselorProfileSchema.index({ license_number: 1 }, { unique: true });
-counselorProfileSchema.index({ license_type: 1 });
-counselorProfileSchema.index({ credentials_verified: 1 });
 
 const CounselorProfile = mongoose.model("CounselorProfile", counselorProfileSchema);
 

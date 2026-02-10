@@ -21,6 +21,12 @@ import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
 import organizationDepartmentRoutes from './src/routes/organizations/orgDepartent.routes.js';
 import organizationMemberRoutes from './src/routes/organizations/orgMembers.routes.js';
+import doctorProfileRoutes from './src/routes/users/doctorProfile.routes.js';
+import counselorProfileRoutes from './src/routes/users/counselorProfile.routes.js';
+import nurseProfileRoutes from "./src/routes/users/nurseProfile.routes.js"
+import patientProfileRoutes from "./src/routes/users/patientProfiel.routes.js"
+import pharmacistProfileRoutes from "./src/routes/users/pharmacistProfile.routes.js"
+import socialWorkerProfileRoutes from "./src/routes/users/socialWorkerProfile.routes.js"
 
 // import { initRealtimecomm } from './src/services'
 
@@ -85,6 +91,12 @@ app.register(organizationRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(smsRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(organizationDepartmentRoutes, { prefix: "/api/v1", redis: redisClient });
 app.register(organizationMemberRoutes, { prefix: "/api/v1", redis: redisClient });
+app.register(doctorProfileRoutes, { prefix: "/api/v1", redis: redisClient });
+app.register(counselorProfileRoutes, { prefix: "/api/v1", redis: redisClient });
+app.register(nurseProfileRoutes, { prefix: "/api/v1", redis: redisClient });
+app.register(patientProfileRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(pharmacistProfileRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(socialWorkerProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (req, reply) => {

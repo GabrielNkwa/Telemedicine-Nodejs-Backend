@@ -1,0 +1,117 @@
+import NurseProfile from "../../models/userProfiles/nurseProfile.model.js";
+
+// Create nurse profile
+export async function createNurseProfile(request, reply) {
+    try {
+        const {
+            user_id,
+            license_number,
+            license_type,
+            license_expiry_date,
+            specializations,
+            years_of_experience,
+            certifications,
+            works_under_doctor_id,
+        } = request.body;
+
+        // Required field validation
+        if (!user_id || !license_number || !license_type || !license_expiry_date || !years_of_experience) {
+            return reply.code(400).send({ error: "Missing required fields" });
+        }
+
+        const newProfile = new NurseProfile({
+            user_id,
+            license_number,
+            license_type,
+            license_expiry_date,
+            specializations,
+            years_of_experience,
+            certifications,
+            works_under_doctor_id,
+        });
+
+        const savedProfile = await newProfile.save();
+        return reply.code(201).send(savedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Get nurse profile by user_id
+export async function getNurseProfile(request, reply) {
+    try {
+        const { userId } = request.params;
+        const profile = await NurseProfile.findOne({ user_id: userId }).populate("works_under_doctor_id");
+
+        if (!profile) {
+            return reply.code(404).send({ error: "Nurse profile not found" });
+        }
+
+        return reply.send(profile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Update nurse profile (safe fields only)
+export async function updateNurseProfile(request, reply) {
+    try {
+        const { profileId } = request.params;
+        const allowedUpdates = [
+            "specializations",
+            "years_of_experience",
+            "certifications",
+            "works_under_doctor_id"
+        ];
+
+        const updates = {};
+        for (const key of allowedUpdates) {
+            if (request.body[key] !== undefined) {
+                updates[key] = request.body[key];
+            }
+        }
+
+        updates.updated_at = Date.now();
+
+        const updatedProfile = await NurseProfile.findByIdAndUpdate(profileId, updates, { new: true });
+
+        if (!updatedProfile) {
+            return reply.code(404).send({ error: "Nurse profile not found" });
+        }
+
+        return reply.send(updatedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Verify nurse credentials (restricted to admins)
+export async function verifyNurseProfile(request, reply) {
+    try {
+        const { profileId } = request.params;
+        const verified_by = request.user._id;
+
+        const updatedProfile = await NurseProfile.findByIdAndUpdate(
+        profileId,
+        {
+            credentials_verified: true,
+            verified_by,
+            verified_at: new Date(),
+            updated_at: Date.now(),
+        },
+        { new: true }
+        );
+
+        if (!updatedProfile) {
+        return reply.code(404).send({ error: "Nurse profile not found" });
+        }
+
+        return reply.send(updatedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}

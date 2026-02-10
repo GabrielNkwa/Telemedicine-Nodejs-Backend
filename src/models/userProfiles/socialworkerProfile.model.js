@@ -75,15 +75,10 @@ const socialWorkerProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-socialWorkerProfileSchema.pre("save", function(next) {
+socialWorkerProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
-// Indexes
-socialWorkerProfileSchema.index({ user_id: 1 }, { unique: true });
-socialWorkerProfileSchema.index({ organization_id: 1 });
-socialWorkerProfileSchema.index({ license_type: 1 });
 
 const SocialWorkerProfile = mongoose.model("SocialWorkerProfile", socialWorkerProfileSchema);
 
