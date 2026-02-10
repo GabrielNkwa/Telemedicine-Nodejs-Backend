@@ -4,7 +4,6 @@ import NurseProfile from "../../models/userProfiles/nurseProfile.model.js";
 export async function createNurseProfile(request, reply) {
     try {
         const {
-            user_id,
             license_number,
             license_type,
             license_expiry_date,
@@ -13,6 +12,7 @@ export async function createNurseProfile(request, reply) {
             certifications,
             works_under_doctor_id,
         } = request.body;
+        const user_id = request.user._id;
 
         // Required field validation
         if (!user_id || !license_number || !license_type || !license_expiry_date || !years_of_experience) {
@@ -48,7 +48,7 @@ export async function getNurseProfile(request, reply) {
             return reply.code(404).send({ error: "Nurse profile not found" });
         }
 
-        return reply.send(profile);
+        return profile;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -91,11 +91,11 @@ export async function updateNurseProfile(request, reply) {
 // Verify nurse credentials (restricted to admins)
 export async function verifyNurseProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
         const verified_by = request.user._id;
 
         const updatedProfile = await NurseProfile.findByIdAndUpdate(
-        profileId,
+        user_id,
         {
             credentials_verified: true,
             verified_by,

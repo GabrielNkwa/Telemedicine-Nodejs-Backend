@@ -6,7 +6,7 @@ import {
     deleteMember
 } from "../../controllers/organization/orgMember.controller.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
-import checkActiveRole from "../../middleware/roleStatus.middleware.js";
+import {checkActiveRole} from "../../middleware/roleStatus.middleware.js";
 
 export default async function organizationMemberRoutes(fastify, option) {
     const redis = option.redis;

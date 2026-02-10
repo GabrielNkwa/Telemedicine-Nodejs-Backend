@@ -2,7 +2,6 @@ import parseImageUpload from "../../middleware/imageUpload.middleware.js"
 import * as authController from "../../controllers/user/user.controller.js";
 import * as userProfileController from "../../controllers/user/userProfile.controller.js";
 import * as userRoleController from "../../controllers/user/userRole.controller.js";
-import * as adminProfileController from "../../controllers/user/adminProfile.controller.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 
@@ -75,12 +74,6 @@ export default async function userRoutes(fastify, option) {
     await redis.del(`userRoles:${request.user._id}`);
     return result;
   });
-
-
-  // Admin Profile Routes
-  fastify.put("/admin/profile", { preHandler: fastify.authenticate }, adminProfileController.upsertAdminProfile);
-  fastify.get("/admin/profile", { preHandler: fastify.authenticate }, adminProfileController.getAdminProfile);
-  fastify.put("/admin/profile/:admin_profile_id/permissions", { preHandler: fastify.authenticate }, adminProfileController.updatePermissions)
 
   // User Profile Routes
   fastify.get("/get-profile", { preHandler: fastify.authenticate }, async (request, reply) => {

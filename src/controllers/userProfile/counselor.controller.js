@@ -54,7 +54,7 @@ export async function getCounselorProfile(request, reply) {
             return reply.code(404).send({ error: "Counselor profile not found" });
         }
 
-        return reply.send(profile);
+        return profile;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -64,7 +64,8 @@ export async function getCounselorProfile(request, reply) {
 // Update counselor profile (safe fields only)
 export async function updateCounselorProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
+        const userId = request.user._id;
         const allowedUpdates = [
             "specializations",
             "approach_methods",
@@ -75,6 +76,10 @@ export async function updateCounselorProfile(request, reply) {
             "languages_spoken"
         ];
 
+        if (String(userId) !== String(user_id)) {
+             return reply.code(403).send({ error: "Access denied" });
+        }
+
         const updates = {};
         for (const key of allowedUpdates) {
             if (request.body[key] !== undefined) {
@@ -84,7 +89,7 @@ export async function updateCounselorProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await CounselorProfile.findByIdAndUpdate(profileId, updates, { new: true });
+        const updatedProfile = await CounselorProfile.findByIdAndUpdate(user_id, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Counselor profile not found" });
@@ -100,11 +105,11 @@ export async function updateCounselorProfile(request, reply) {
 // Verify counselor credentials (restricted to admins)
 export async function verifyCounselorProfile(request, reply) {
     try {
-        const { profileId } = request.params;
-        const { verified_by } = request.user._id;
+        const { user_id } = request.params;
+        const verified_by = request.user._id;
 
         const updatedProfile = await CounselorProfile.findByIdAndUpdate(
-        profileId,
+        user_id,
         {
             credentials_verified: true,
             verified_by,

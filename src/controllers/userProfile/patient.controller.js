@@ -31,7 +31,7 @@ export async function getPatientProfile(request, reply) {
         return reply.code(404).send({ error: "Patient profile not found" });
         }
 
-        return reply.send(profile);
+        return profile;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -41,7 +41,7 @@ export async function getPatientProfile(request, reply) {
 // Update patient profile (safe fields only)
 export async function updatePatientProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
         const allowedUpdates = [
             "blood_group",
             "height_cm",
@@ -70,7 +70,7 @@ export async function updatePatientProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await PatientProfile.findByIdAndUpdate(profileId, updates, { new: true });
+        const updatedProfile = await PatientProfile.findByIdAndUpdate(user_id, updates, { new: true });
 
         if (!updatedProfile) {
         return reply.code(404).send({ error: "Patient profile not found" });

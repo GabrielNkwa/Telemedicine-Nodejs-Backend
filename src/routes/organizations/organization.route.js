@@ -13,7 +13,7 @@ import {
 import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
-import checkActiveRole from "../../middleware/roleStatus.middleware.js";
+import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import Organization from "../../models/organizations/organization.model.js";
 
 export default async function organizationRoutes(fastify, option) {
@@ -74,10 +74,10 @@ export default async function organizationRoutes(fastify, option) {
               return reply.code(200).send(JSON.parse(cachedOrgs));
             }
             
-            // // Otherwise fetch from DB via controller
+            // Otherwise fetch from DB via controller
             const organizations = await getUserOrganisations(request, reply);
             if (!organizations) return;
-            // Cache for 5 minutes
+            // Cache for 1 hour
             await redis.set(cacheKey, JSON.stringify(organizations), "EX", 3600);
             console.log("============================ DB USER ORGANIZATIONS ==============================");
             console.log(organizations);

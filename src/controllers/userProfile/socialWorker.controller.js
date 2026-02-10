@@ -51,7 +51,7 @@ export async function getSocialWorkerProfile(request, reply) {
             return reply.code(404).send({ error: "Social worker profile not found" });
         }
 
-        return reply.send(profile);
+        return profile;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -61,7 +61,7 @@ export async function getSocialWorkerProfile(request, reply) {
 // Update social worker profile (safe fields only)
 export async function updateSocialWorkerProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
         const allowedUpdates = [
             "license_number",
             "license_type",
@@ -82,7 +82,7 @@ export async function updateSocialWorkerProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await SocialWorkerProfile.findByIdAndUpdate(profileId, updates, { new: true });
+        const updatedProfile = await SocialWorkerProfile.findByIdAndUpdate(user_id, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Social worker profile not found" });

@@ -4,7 +4,6 @@ import DoctorProfile from "../../models/userProfiles/doctorProfile.model.js";
 export async function createDoctorProfile(request, reply) {
     try {
         const {
-            user_id,
             specialization,
             subspecialties,
             license_number,
@@ -22,8 +21,9 @@ export async function createDoctorProfile(request, reply) {
             insurance_networks,
             bio_professional,
         } = request.body;
+        const user_id = request.user._id;
 
-        if (!user_id || !specialization || !license_number || !license_issuing_authority || !license_expiry_date || !years_of_experience || !consultation_fee) {
+        if ( !user_id || !specialization || !license_number || !license_issuing_authority || !license_expiry_date || !years_of_experience || !consultation_fee) {
             return reply.code(400).send({ error: "Missing required fields" });
         }
 
@@ -53,19 +53,22 @@ export async function createDoctorProfile(request, reply) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
     }
-    }
+}
 
 // Get doctor profile by user_id
 export async function getDoctorProfile(request, reply) {
     try {
         const { userId } = request.params;
+        if (String(userId) !== String(request.user._id)) {
+             return reply.code(403).send({ error: "Access denied" });
+        }
         const profile = await DoctorProfile.findOne({ user_id: userId });
 
         if (!profile) {
             return reply.code(404).send({ error: "Doctor profile not found" });
         }
 
-        return reply.send(profile);
+        return profile;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -103,7 +106,11 @@ export async function updateDoctorProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await DoctorProfile.findByIdAndUpdate(profileId, updates, { new: true });
+        const updatedProfile = await DoctorProfile.findOneAndUpdate(
+            { profileId, user_id: request.user._id },
+            updates,
+            { new: true, runValidators: true }
+        );
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Doctor profile not found" });
@@ -119,11 +126,11 @@ export async function updateDoctorProfile(request, reply) {
 // Verify doctor credentials
 export async function verifyDoctorProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
         const verified_by = request.user._id;
 
         const updatedProfile = await DoctorProfile.findByIdAndUpdate(
-        profileId,
+        user_id,
         {
             credentials_verified: true,
             verified_by,

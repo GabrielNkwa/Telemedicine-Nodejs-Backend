@@ -1,7 +1,7 @@
 // middleware/checkActiveRole.middleware.js
 import UserRole from "../models/users/userRole.model.js";
 
-export default async function checkActiveRole(request, reply) {
+export async function checkActiveRole(request, reply) {
   try {
     const userId = request.user._id; // comes from fastify.authenticate
 
