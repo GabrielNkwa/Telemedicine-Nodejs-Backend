@@ -160,6 +160,17 @@ doctorProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
+doctorProfileSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.license_number;
+        delete ret.license_issuing_authority;
+        delete ret.license_expiry_date;
+        delete ret.credentials_verified;
+        delete ret.verified_by;
+        return ret;
+    }
+})
+
 const DoctorProfile = mongoose.model("DoctorProfile", doctorProfileSchema);
 
 export default DoctorProfile;

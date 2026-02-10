@@ -62,6 +62,17 @@ const socialWorkerProfileSchema = new mongoose.Schema({
         index: true
     },
 
+    credentials_verified: {
+        type: Boolean,
+        default: false
+    },
+    
+    verified_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
+    },
+
     created_at: {
         type: Date,
         default: Date.now
@@ -79,6 +90,15 @@ socialWorkerProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
+socialWorkerProfileSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.license_number;
+        delete ret.license_type;
+        delete ret.credentials_verified;
+        delete ret.verified_by;
+        return ret;
+    }
+})
 
 const SocialWorkerProfile = mongoose.model("SocialWorkerProfile", socialWorkerProfileSchema);
 

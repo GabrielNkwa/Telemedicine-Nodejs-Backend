@@ -55,14 +55,27 @@ export async function createDoctorProfile(request, reply) {
     }
 }
 
+//get all doctors profiles
+export async function getDoctorsProfile(request, reply) {
+    try {
+        const profile = await DoctorProfile.find({ credentials_verified: true });
+
+        if (!profile) {
+            return reply.code(404).send({ error: "Doctors profiles not found" });
+        }
+
+        return profile;
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
 // Get doctor profile by user_id
 export async function getDoctorProfile(request, reply) {
     try {
         const { userId } = request.params;
-        if (String(userId) !== String(request.user._id)) {
-             return reply.code(403).send({ error: "Access denied" });
-        }
-        const profile = await DoctorProfile.findOne({ user_id: userId });
+        const profile = await DoctorProfile.findOne({ user_id: userId, credentials_verified: true });
 
         if (!profile) {
             return reply.code(404).send({ error: "Doctor profile not found" });
@@ -78,7 +91,8 @@ export async function getDoctorProfile(request, reply) {
 // Update doctor profile
 export async function updateDoctorProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
+        const userId = request.user._id;
         const allowedUpdates = [
             "specialization",
             "subspecialties",
@@ -97,6 +111,10 @@ export async function updateDoctorProfile(request, reply) {
             "is_accepting_patients"
         ];
 
+        if (String(userId) !== String(user_id)) {
+             return reply.code(403).send({ error: "Access denied" });
+        }
+
         const updates = {};
         for (const key of allowedUpdates) {
             if (request.body[key] !== undefined) {
@@ -107,7 +125,7 @@ export async function updateDoctorProfile(request, reply) {
         updates.updated_at = Date.now();
 
         const updatedProfile = await DoctorProfile.findOneAndUpdate(
-            { profileId, user_id: request.user._id },
+            { user_id: request.user._id },
             updates,
             { new: true, runValidators: true }
         );
@@ -129,7 +147,7 @@ export async function verifyDoctorProfile(request, reply) {
         const { user_id } = request.params;
         const verified_by = request.user._id;
 
-        const updatedProfile = await DoctorProfile.findByIdAndUpdate(
+        const updatedProfile = await DoctorProfile.findOneAndUpdate(
         user_id,
         {
             credentials_verified: true,

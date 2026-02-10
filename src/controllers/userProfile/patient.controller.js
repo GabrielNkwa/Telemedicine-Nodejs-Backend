@@ -42,6 +42,7 @@ export async function getPatientProfile(request, reply) {
 export async function updatePatientProfile(request, reply) {
     try {
         const { user_id } = request.params;
+        const userId = request.user._id;
         const allowedUpdates = [
             "blood_group",
             "height_cm",
@@ -61,6 +62,10 @@ export async function updatePatientProfile(request, reply) {
             "family_medical_history"
         ];
 
+        if (String(userId) !== String(user_id)) {
+            return reply.code(403).send({ error: "Access denied" });
+        }
+
         const updates = {};
         for (const key of allowedUpdates) {
             if (request.body[key] !== undefined) {
@@ -70,7 +75,10 @@ export async function updatePatientProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await PatientProfile.findByIdAndUpdate(user_id, updates, { new: true });
+        const updatedProfile = await PatientProfile.findOneAndUpdate(
+            {user_id}, 
+            updates, 
+            { new: trueuser_id });
 
         if (!updatedProfile) {
         return reply.code(404).send({ error: "Patient profile not found" });

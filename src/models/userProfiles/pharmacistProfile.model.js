@@ -61,6 +61,12 @@ const pharmacistProfileSchema = new mongoose.Schema({
         default: false
     },
 
+    verified_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
+    },
+
     created_at: {
         type: Date,
         default: Date.now
@@ -77,6 +83,17 @@ const pharmacistProfileSchema = new mongoose.Schema({
 pharmacistProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
+
+pharmacistProfileSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.license_number;
+        delete ret.license_expiry_date;
+        delete ret.credentials_verified;
+        delete ret.verified_by;
+        return ret;
+    }
+})
+
 
 const PharmacistProfile = mongoose.model("PharmacistProfile", pharmacistProfileSchema);
 

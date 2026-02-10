@@ -77,6 +77,12 @@ const counselorProfileSchema = new mongoose.Schema({
         index: true
     },
 
+    verified_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
+    },
+
     created_at: {
         type: Date,
         default: Date.now
@@ -93,6 +99,17 @@ const counselorProfileSchema = new mongoose.Schema({
 counselorProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
+
+// Remove sensitive fields from JSON output
+counselorProfileSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.license_number;
+        delete ret.license_type;
+        delete ret.license_expiry_date;
+        delete ret.credentials_verified;
+        return ret;
+    }
+})
 
 const CounselorProfile = mongoose.model("CounselorProfile", counselorProfileSchema);
 

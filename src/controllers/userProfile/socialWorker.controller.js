@@ -40,11 +40,27 @@ export async function createSocialWorkerProfile(request, reply) {
     }
 }
 
+// Get socials workers profiles
+export async function getSocialWorkersProfile(request, reply) {
+    try {
+        const profile = await SocialWorkerProfile.findOne({ credentials_verified: true })
+
+        if (!profile) {
+            return reply.code(404).send({ error: "Socials workers profile not found" });
+        }
+
+        return profile;
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
 // Get social worker profile by user_id
 export async function getSocialWorkerProfile(request, reply) {
     try {
         const { userId } = request.params;
-        const profile = await SocialWorkerProfile.findOne({ user_id: userId })
+        const profile = await SocialWorkerProfile.findOne({ user_id: userId, credentials_verified: true })
         .populate("organization_id");
 
         if (!profile) {
@@ -62,6 +78,7 @@ export async function getSocialWorkerProfile(request, reply) {
 export async function updateSocialWorkerProfile(request, reply) {
     try {
         const { user_id } = request.params;
+        const userId = request.user._id;
         const allowedUpdates = [
             "license_number",
             "license_type",
@@ -73,6 +90,10 @@ export async function updateSocialWorkerProfile(request, reply) {
             "organization_id"
         ];
 
+        if (String(userId) !== String(user_id)) {
+            return reply.code(403).send({ error: "Access denied" });
+        }
+
         const updates = {};
         for (const key of allowedUpdates) {
             if (request.body[key] !== undefined) {
@@ -82,10 +103,38 @@ export async function updateSocialWorkerProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await SocialWorkerProfile.findByIdAndUpdate(user_id, updates, { new: true });
+        const updatedProfile = await SocialWorkerProfile.findOneAndUpdate(user_id, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Social worker profile not found" });
+        }
+
+        return reply.send(updatedProfile);
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+// Verify social worker profile credentials (restricted to admins)
+export async function verifySocialWorkerProfile(request, reply) {
+    try {
+        const { user_id } = request.params;
+        const verified_by = request.user._id;
+
+        const updatedProfile = await SocialWorkerProfile.findOneAndUpdate(
+        user_id,
+        {
+            credentials_verified: true,
+            verified_by,
+            verified_at: new Date(),
+            updated_at: Date.now(),
+        },
+        { new: true }
+        );
+
+        if (!updatedProfile) {
+            return reply.code(404).send({ error: "social worker profil not found" });
         }
 
         return reply.send(updatedProfile);

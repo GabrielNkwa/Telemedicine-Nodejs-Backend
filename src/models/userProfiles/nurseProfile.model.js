@@ -63,6 +63,12 @@ const nurseProfileSchema = new mongoose.Schema({
         default: false
     },
 
+    verified_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
+    },
+
     created_at: {
         type: Date,
         default: Date.now
@@ -79,6 +85,17 @@ const nurseProfileSchema = new mongoose.Schema({
 nurseProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
+
+nurseProfileSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.license_number;
+        delete ret.license_type;
+        delete ret.license_expiry_date;
+        delete ret.credentials_verified;
+        delete ret.verified_by;
+        return ret;
+    }
+})
 
 const NurseProfile = mongoose.model("NurseProfile", nurseProfileSchema);
 

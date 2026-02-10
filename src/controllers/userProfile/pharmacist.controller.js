@@ -38,11 +38,27 @@ export async function createPharmacistProfile(request, reply) {
     }
 }
 
+// Get pharmacists profiles 
+export async function getPharmacistsProfile(request, reply) {
+    try {
+        const profile = await PharmacistProfile.findOne({ credentials_verified :true })
+    
+        if (!profile) {
+        return reply.code(404).send({ error: "Pharmacists profiles not found" });
+        }
+
+        return profile;
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
 // Get pharmacist profile by user_id
 export async function getPharmacistProfile(request, reply) {
     try {
         const { userId } = request.params;
-        const profile = await PharmacistProfile.findOne({ user_id: userId })
+        const profile = await PharmacistProfile.findOne({ user_id: userId, credentials_verified :true })
         .populate("pharmacy_organization_id");
 
         if (!profile) {
@@ -59,13 +75,18 @@ export async function getPharmacistProfile(request, reply) {
 // Update pharmacist profile (safe fields only)
 export async function updatePharmacistProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
+        const userId = request.user._id;
         const allowedUpdates = [
             "specializations",
             "years_of_experience",
             "certifications",
             "can_prescribe"
         ];
+
+        if (String(userId) !== String(user_id)) {
+            return reply.code(403).send({ error: "Access denied" });
+        }
 
         const updates = {};
         for (const key of allowedUpdates) {
@@ -76,7 +97,7 @@ export async function updatePharmacistProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await PharmacistProfile.findByIdAndUpdate(profileId, updates, { new: true });
+        const updatedProfile = await PharmacistProfile.findOneAndUpdate(user_id, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Pharmacist profile not found" });
@@ -95,7 +116,7 @@ export async function verifyPharmacistProfile(request, reply) {
         const { user_id } = request.params;
         const verified_by = request.user._id;
 
-        const updatedProfile = await PharmacistProfile.findByIdAndUpdate(
+        const updatedProfile = await PharmacistProfile.findOneAndUpdate(
         user_id,
         {
             credentials_verified: true,

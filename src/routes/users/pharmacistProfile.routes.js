@@ -1,12 +1,13 @@
 import {
     createPharmacistProfile,
+    getPharmacistsProfile,
     getPharmacistProfile,
     updatePharmacistProfile,
     verifyPharmacistProfile,
 } from "../../controllers/userProfile/pharmacist.controller.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import checkAdminRole from "../../middleware/isAdmin.middleware.js"
-import {checkPharmacistRole} from "../../middleware/roleStatus.middleware.js"
+import {checkPharmacistRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js"
 
 async function pharmacistProfileRoutes(fastify, option) {
     const redis = option.redis;
@@ -14,16 +15,42 @@ async function pharmacistProfileRoutes(fastify, option) {
     fastify.post("/pharmacist-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole] }, 
         async (request, reply) => {
             await redis.del(`pharmacistProfile:${request.user._id}`)
+            await redis.del(`pharmacistProfile:all`)
             return createPharmacistProfile(request, reply);
         }
     );
 
-    fastify.get("/pharmacist-profile/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole] }, 
+    fastify.get("/pharmacist-profile/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole] }, 
+        async (request, reply) => {
+            const cacheKey = `pharmacistProfile:all`
+
+            //try cache first
+            const cachedPharmacistsProfile = redis.get(cacheKey)
+            if (cachedPharmacistsProfile) {
+                console.log("============================ CACHED pharmacists PROFILES ==============================");
+                console.log(JSON.parse(cachedPharmacistsProfile));
+                return reply.code(200).send(JSON.parse(cachedPharmacistsProfile));
+            }
+
+            // otherwise fetch from DB
+            const pharmacistsProfile = await getPharmacistsProfile(request, reply);
+            if (!pharmacistsProfile) return;
+            //cache for 1 hour
+            await redis.set(cacheKey, JSON.stringify(pharmacistsProfile), "EX", 3600);
+
+            console.log("============================ DB pharmacist PROFILE ==============================");
+            console.log(pharmacistsProfile);
+            
+            return pharmacistsProfile;
+        }
+    )
+
+    fastify.get("/pharmacist-profile/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole] }, 
         async (request, reply) => {
             const cacheKey = `pharmacistProfile:${request.params.userId}`
 
             //try cache first
-            const cachedPharmacistProfile = redis.get(cacheKey)
+            const cachedPharmacistProfile = await redis.get(cacheKey)
             if (cachedPharmacistProfile) {
                 console.log("============================ CACHED pharmacist PROFILE ==============================");
                 console.log(JSON.parse(cachedPharmacistProfile));
@@ -43,9 +70,10 @@ async function pharmacistProfileRoutes(fastify, option) {
         }
     );
 
-    fastify.put("/pharmacist-profile/:profileId", { preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole] }, 
+    fastify.put("/pharmacist-profile/:user_id", { preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole] }, 
         async (request, reply) => {
-            await redis.del(`pharmacistProfile:${request.user._id}`)
+            await redis.del(`pharmacistProfile:${request.params.user_id}`)
+            await redis.del(`pharmacistProfile:all`)
             return updatePharmacistProfile(request, reply);
         }
     );
@@ -53,6 +81,7 @@ async function pharmacistProfileRoutes(fastify, option) {
     fastify.put("/pharmacist-profile/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole] }, 
         async (request, reply) => {
             await redis.del(`pharmacistProfile:${request.params.user_id}`);
+            await redis.del(`pharmacistProfile:all`)
             return verifyPharmacistProfile(request, reply);
         }
     );

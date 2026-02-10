@@ -38,11 +38,28 @@ export async function createNurseProfile(request, reply) {
     }
 }
 
+// Get nurses profiles 
+export async function getNursesProfile(request, reply) {
+    try {
+        const profile = await NurseProfile.findOne({ credentials_verified: true })
+
+        if (!profile) {
+            return reply.code(404).send({ error: "Nurses profile nots found" });
+        }
+
+        return profile;
+    } catch (error) {
+        request.log.error(error);
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
+
 // Get nurse profile by user_id
 export async function getNurseProfile(request, reply) {
     try {
         const { userId } = request.params;
-        const profile = await NurseProfile.findOne({ user_id: userId }).populate("works_under_doctor_id");
+        const profile = await NurseProfile.findOne({ user_id: userId, credentials_verified: true }).populate("works_under_doctor_id");
 
         if (!profile) {
             return reply.code(404).send({ error: "Nurse profile not found" });
@@ -58,13 +75,18 @@ export async function getNurseProfile(request, reply) {
 // Update nurse profile (safe fields only)
 export async function updateNurseProfile(request, reply) {
     try {
-        const { profileId } = request.params;
+        const { user_id } = request.params;
+        const userId = request.user._id;
         const allowedUpdates = [
             "specializations",
             "years_of_experience",
             "certifications",
             "works_under_doctor_id"
         ];
+
+        if (String(userId) !== String(user_id)) {
+             return reply.code(403).send({ error: "Access denied" });
+        }
 
         const updates = {};
         for (const key of allowedUpdates) {
@@ -75,7 +97,7 @@ export async function updateNurseProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await NurseProfile.findByIdAndUpdate(profileId, updates, { new: true });
+        const updatedProfile = await NurseProfile.findOneAndUpdate(user_id, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Nurse profile not found" });
@@ -94,7 +116,7 @@ export async function verifyNurseProfile(request, reply) {
         const { user_id } = request.params;
         const verified_by = request.user._id;
 
-        const updatedProfile = await NurseProfile.findByIdAndUpdate(
+        const updatedProfile = await NurseProfile.findOneAndUpdate(
         user_id,
         {
             credentials_verified: true,

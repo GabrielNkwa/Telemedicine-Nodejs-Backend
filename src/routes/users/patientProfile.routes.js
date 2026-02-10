@@ -21,7 +21,7 @@ async function patientProfileRoutes(fastify, option) {
       const cacheKey = `patientProfile:${request.params.userId}`
 
       // try cache first
-      const cachedPatientProfile = redis.get(cacheKey)
+      const cachedPatientProfile = await redis.get(cacheKey)
       if (cachedPatientProfile) {
         console.log("============================ CACHED patient PROFILE ==============================");
         console.log(JSON.parse(cachedPatientProfile));
@@ -33,7 +33,7 @@ async function patientProfileRoutes(fastify, option) {
       if (!patientProfile) return;
       //cache for 1 hour
       await redis.set(cacheKey, JSON.stringify(patientProfile), "EX", 3600);
-      console.log("============================ DB Nurse PROFILE ==============================");
+      console.log("============================ DB patient PROFILE ==============================");
       console.log(patientProfile);
 
       return patientProfile;
