@@ -103,7 +103,7 @@ export async function updateSocialWorkerProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await SocialWorkerProfile.findOneAndUpdate(user_id, updates, { new: true });
+        const updatedProfile = await SocialWorkerProfile.findOneAndUpdate({user_id}, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Social worker profile not found" });

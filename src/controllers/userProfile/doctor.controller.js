@@ -60,7 +60,7 @@ export async function getDoctorsProfile(request, reply) {
     try {
         const profile = await DoctorProfile.find({ credentials_verified: true });
 
-        if (!profile) {
+        if (!profile || profile.length === 0) {
             return reply.code(404).send({ error: "Doctors profiles not found" });
         }
 
@@ -148,7 +148,7 @@ export async function verifyDoctorProfile(request, reply) {
         const verified_by = request.user._id;
 
         const updatedProfile = await DoctorProfile.findOneAndUpdate(
-        user_id,
+        {user_id},
         {
             credentials_verified: true,
             verified_by,

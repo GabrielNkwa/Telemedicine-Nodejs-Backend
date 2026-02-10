@@ -41,13 +41,13 @@ export async function createNurseProfile(request, reply) {
 // Get nurses profiles 
 export async function getNursesProfile(request, reply) {
     try {
-        const profile = await NurseProfile.findOne({ credentials_verified: true })
+        const profiles = await NurseProfile.find({ credentials_verified: true })
 
-        if (!profile) {
+        if (!profiles || profiles.length === 0) {
             return reply.code(404).send({ error: "Nurses profile nots found" });
         }
 
-        return profile;
+        return profiles;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -97,7 +97,7 @@ export async function updateNurseProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await NurseProfile.findOneAndUpdate(user_id, updates, { new: true });
+        const updatedProfile = await NurseProfile.findOneAndUpdate({user_id}, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Nurse profile not found" });
@@ -117,7 +117,7 @@ export async function verifyNurseProfile(request, reply) {
         const verified_by = request.user._id;
 
         const updatedProfile = await NurseProfile.findOneAndUpdate(
-        user_id,
+        {user_id},
         {
             credentials_verified: true,
             verified_by,

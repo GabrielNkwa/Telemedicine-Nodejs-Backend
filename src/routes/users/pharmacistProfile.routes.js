@@ -25,7 +25,7 @@ async function pharmacistProfileRoutes(fastify, option) {
             const cacheKey = `pharmacistProfile:all`
 
             //try cache first
-            const cachedPharmacistsProfile = redis.get(cacheKey)
+            const cachedPharmacistsProfile = await redis.get(cacheKey)
             if (cachedPharmacistsProfile) {
                 console.log("============================ CACHED pharmacists PROFILES ==============================");
                 console.log(JSON.parse(cachedPharmacistsProfile));

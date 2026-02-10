@@ -41,7 +41,7 @@ export async function createPharmacistProfile(request, reply) {
 // Get pharmacists profiles 
 export async function getPharmacistsProfile(request, reply) {
     try {
-        const profile = await PharmacistProfile.findOne({ credentials_verified :true })
+        const profile = await PharmacistProfile.find({ credentials_verified :true })
     
         if (!profile) {
         return reply.code(404).send({ error: "Pharmacists profiles not found" });
@@ -117,7 +117,7 @@ export async function verifyPharmacistProfile(request, reply) {
         const verified_by = request.user._id;
 
         const updatedProfile = await PharmacistProfile.findOneAndUpdate(
-        user_id,
+        {user_id},
         {
             credentials_verified: true,
             verified_by,

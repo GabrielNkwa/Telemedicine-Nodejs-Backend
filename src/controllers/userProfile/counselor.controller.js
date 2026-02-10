@@ -47,14 +47,13 @@ export async function createCounselorProfile(request, reply) {
 //get all counselors
 export async function getCounselorsProfile(request, reply) {
     try {
-        const { userId } = request.params;
-        const profile = await CounselorProfile.find({credentials_verified: true});
+        const profiles = await CounselorProfile.find({ credentials_verified: true});
 
-        if (!profile) {
+        if (!profiles || profiles.length === 0) {
             return reply.code(404).send({ error: "Counselors not found" });
         }
 
-        return profile;
+        return profiles;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -106,7 +105,7 @@ export async function updateCounselorProfile(request, reply) {
 
         updates.updated_at = Date.now();
 
-        const updatedProfile = await CounselorProfile.findOneAndUpdate(user_id, updates, { new: true });
+        const updatedProfile = await CounselorProfile.findOneAndUpdate({user_id}, updates, { new: true });
 
         if (!updatedProfile) {
             return reply.code(404).send({ error: "Counselor profile not found" });
@@ -126,7 +125,7 @@ export async function verifyCounselorProfile(request, reply) {
         const verified_by = request.user._id;
 
         const updatedProfile = await CounselorProfile.findOneAndUpdate(
-        user_id,
+        {user_id},
         {
             credentials_verified: true,
             verified_by,

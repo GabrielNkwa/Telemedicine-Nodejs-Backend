@@ -19,30 +19,6 @@ async function counselorProfileRoutes(fastify, option) {
       return createCounselorProfile(request, reply);
     }
   );
-  
-  fastify.get("/counselor-profile/:userId", {preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole ]}, 
-    async (request, reply) => {
-      const cacheKey = `counselorProfile:${request.params.userId}`;
-
-      //Try Cache first
-      const cacheConselorprofile = await redis.get(cacheKey)
-      if (cacheConselorprofile) {
-        console.log("============================ CACHED COUNSELOR PROFILE ==============================");
-        console.log(JSON.parse(cacheConselorprofile));
-        return reply.code(200).send(JSON.parse(cacheConselorprofile));
-      }
-
-      // Otherwise fetch fom DB
-      const counselorProfile = await getCounselorProfile(request, reply);
-      if (!counselorProfile) return;
-      // Cache for 1 hour
-      await redis.set(cacheKey, JSON.stringify(counselorProfile), "EX", 3600);
-      console.log("============================ DB COUNSELOR PROFILE ==============================");
-      console.log(counselorProfile);
-
-      return counselorProfile;
-    }
-  );
 
   fastify.get("/counselor-profile/all", {preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole ]},
     async (request, reply) => {
@@ -67,6 +43,30 @@ async function counselorProfileRoutes(fastify, option) {
       return counselorsProfile;
     }
   )
+  
+  fastify.get("/counselor-profile/:userId", {preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole ]}, 
+    async (request, reply) => {
+      const cacheKey = `counselorProfile:${request.params.userId}`;
+
+      //Try Cache first
+      const cacheConselorprofile = await redis.get(cacheKey)
+      if (cacheConselorprofile) {
+        console.log("============================ CACHED COUNSELOR PROFILE ==============================");
+        console.log(JSON.parse(cacheConselorprofile));
+        return reply.code(200).send(JSON.parse(cacheConselorprofile));
+      }
+
+      // Otherwise fetch fom DB
+      const counselorProfile = await getCounselorProfile(request, reply);
+      if (!counselorProfile) return;
+      // Cache for 1 hour
+      await redis.set(cacheKey, JSON.stringify(counselorProfile), "EX", 3600);
+      console.log("============================ DB COUNSELOR PROFILE ==============================");
+      console.log(counselorProfile);
+
+      return counselorProfile;
+    }
+  );
 
   fastify.put("/counselor-profile/:user_id", {preHandler: [ fastify.authenticate, checkUserProfile, checkCounselorRole ]}, 
     async (request, reply) => {

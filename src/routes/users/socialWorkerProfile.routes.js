@@ -26,7 +26,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
       const cacheKey = `socialWorkerProfile:all`
 
       //try cache first
-      const cachedSocailWorkers = redis.get(cacheKey)
+      const cachedSocailWorkers = await redis.get(cacheKey)
       if (cachedSocailWorkers) {
         console.log("============================ CACHED Social workers PROFILES ==============================");
         console.log(JSON.parse(cachedSocailWorkers));
@@ -71,7 +71,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
 
   fastify.put("/social-worker-profiles/:user_id", { preHandler: [fastify.authenticate, checkUserProfile, checkSocialWorkerRole ] }, 
     async (request, reply) => {
-      await redis.del(`socialWorker:${request.user._id}:Profile`)
+      await redis.del(`socialWorker:${request.params.user_id}:Profile`)
       await redis.del(`socialWorkerProfile:all`)
       return updateSocialWorkerProfile(request, reply);
     }
@@ -79,7 +79,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
 
   fastify.put("/social-worker-profiles/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole] }, 
     async (request, reply) => {
-        await redis.del(`socialWorker:${request.user._id}:Profile`)
+        await redis.del(`socialWorker:${request.params.user_id}:Profile`)
         await redis.del(`socialWorkerProfile:all`)
         return verifySocialWorkerProfile(request, reply);
     }
