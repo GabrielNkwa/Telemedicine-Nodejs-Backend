@@ -41,13 +41,13 @@ export async function createPharmacistProfile(request, reply) {
 // Get pharmacists profiles 
 export async function getPharmacistsProfile(request, reply) {
     try {
-        const profile = await PharmacistProfile.find({ credentials_verified :true })
+        const profiles = await PharmacistProfile.find({ credentials_verified :true })
     
-        if (!profile) {
+        if (!profiles || profiles.length === 0) {
         return reply.code(404).send({ error: "Pharmacists profiles not found" });
         }
 
-        return profile;
+        return profiles;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });

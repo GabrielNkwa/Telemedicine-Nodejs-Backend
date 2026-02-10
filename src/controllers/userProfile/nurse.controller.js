@@ -44,7 +44,7 @@ export async function getNursesProfile(request, reply) {
         const profiles = await NurseProfile.find({ credentials_verified: true })
 
         if (!profiles || profiles.length === 0) {
-            return reply.code(404).send({ error: "Nurses profile nots found" });
+            return reply.code(404).send({ error: "Nurses profile not found" });
         }
 
         return profiles;
