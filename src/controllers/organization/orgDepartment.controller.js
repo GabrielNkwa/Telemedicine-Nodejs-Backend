@@ -72,13 +72,30 @@ export const updateDepartment = async (request, reply) => {
     // First verify the department belongs to the user's organization
     const {id} = request.params;
     const department = await OrganizationDepartment.findById({_id: id})
-    const data = request.body;
     
     if (!department) {
       return reply.code(404).send({ error: "Department not found" });
     }
-    
-    const updatedDepartment = await OrganizationDepartment.findByIdAndUpdate(id, data, { new: true });
+
+    if (String(department.organization_id) !== String(request.organization_id)) { 
+      return reply.code(403).send({ 
+        error: "Unauthorized to update this department" 
+      }); 
+    }
+
+    const allowedUpdates = ["department_name", "department_type", "head_of_department", "contact_phone", "contact_email"];
+    const updateData = {};
+    for (const field of allowedUpdates) {
+      if (request.body[field] !== undefined) {
+        updateData[field] = request.body[field];
+      }
+    }
+
+    const updatedDepartment = await OrganizationDepartment.findByIdAndUpdate(
+      request.params.id,
+      { $set: updateData, updated_at: Date.now() },
+      { new: true, runValidators: true }
+    );
     
     reply.code(200).send(updatedDepartment);
   } catch (error) {

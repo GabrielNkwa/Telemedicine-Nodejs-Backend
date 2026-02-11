@@ -203,7 +203,9 @@ organizationSchema.index({ coordinates_lat: 1, coordinates_lng: 1 });
 
 organizationSchema.set("toJSON", {
     transform: (doc, ret) => {
-        delete ret.logo_url.publicId;
+        if (ret.logo_url) {
+            delete ret.logo_url.publicId;
+        }
         return ret;
     }
 })

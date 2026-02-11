@@ -124,7 +124,9 @@ userProfileSchema.pre("save", function() {
 
 userProfileSchema.set("toJSON", {
     transform: (doc, ret) => {
-        delete ret.profile_photo_url.publicId;
+        if (ret.profile_photo_url) {
+            delete ret.profile_photo_url.publicId;
+        }
         return ret;
     }
 })

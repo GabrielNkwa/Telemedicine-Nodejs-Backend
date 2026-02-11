@@ -3,6 +3,12 @@ import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import fs from "fs";
 import UserRole from "../../models/users/userRole.model.js"
 
+import DoctorProfile from "../../models/userProfiles/doctorProfile.model.js"
+import NurseProfile from "../../models/userProfiles/nurseProfile.model.js"
+import CounselorProfile from "../../models/userProfiles/counselorProfile.model.js"
+import PharmacistProfile from "../../models/userProfiles/pharmacistProfile.model.js"
+import SocialWorkerProfile from "../../models/userProfiles/socialworkerProfile.model.js"
+
 import cloudinary from "cloudinary"; 
 
 export const createProfile = async (request, reply) => {
@@ -230,13 +236,9 @@ export const getUsersProfile = async (request, reply) => {
       return reply.code(403).send({ error: "Access denied for this role" }); 
     }
 
-    // Build role query
-    let roleQuery = {};
-    if (filterRole) {
-      roleQuery.role_type = filterRole;
-    } else {
-      roleQuery.role_type = { $nin: excludedRoles };
-    }
+    let roleQuery = filterRole 
+      ? { role_type: filterRole } 
+      : { role_type: { $nin: excludedRoles } };
 
     // Get userIds for allowed roles
     const roles = await UserRole.find(roleQuery).select("user_id role_type");
@@ -247,7 +249,8 @@ export const getUsersProfile = async (request, reply) => {
 
     // Add search filter if provided
     if (request.query.search) {
-      const searchRegex = new RegExp(request.query.search, "i"); // case-insensitive
+      const escapedSearch = request.query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escapedSearch, "i"); // case-insensitive
       profileQuery.$or = [
         { first_name: searchRegex }, 
         { last_name: searchRegex }, 
@@ -256,31 +259,96 @@ export const getUsersProfile = async (request, reply) => {
     }
 
     // Fetch profiles for those userIds
-    const profiles = await UserProfile.find(profileQuery);
+    const profiles = await UserProfile.find(profileQuery).populate("user_id", "email username");
     if (!profiles || profiles.length === 0) return reply.code(404).send({ error: 'Profiles not found' });
 
-    return profiles;
+    // Enrich with role-specific profile
+    const enriched = await Promise.all( 
+      profiles.map(async profile => { 
+        const role = roles.find(r => String(r.user_id) === String(profile.user_id._id)); 
+        let roleProfile = null; 
+        
+        switch (role?.role_type) { 
+          case "doctor": 
+            roleProfile = await DoctorProfile.findOne({ user_id: profile.user_id }); 
+            break; 
+          case "nurse": 
+            roleProfile = await NurseProfile.findOne({ user_id: profile.user_id }); 
+            break; 
+          case "counselor": 
+            roleProfile = await CounselorProfile.findOne({ user_id: profile.user_id }); 
+            break; 
+          case "pharmacist": 
+            roleProfile = await PharmacistProfile.findOne({ user_id: profile.user_id }); 
+            break; 
+          case "social_worker":
+            roleProfile = await SocialWorkerProfile.findOne({ user_id: profile.user_id }); 
+            break;
+          default: 
+            break; 
+        }
+
+        return { 
+          ...profile.toObject(), 
+          role_type: role?.role_type, 
+          role_profile: roleProfile ? roleProfile.toObject() : null 
+        };
+      })
+    )
+
+    return enriched;
   } catch (err) {
     console.error(err);
-    reply.code(500).send({ error: 'Internal Server Error' });
+    return reply.code(500).send({ error: 'Internal Server Error' });
   }
 };
 
 export const getProfile = async (request, reply) => {
   try {
     const { user_id } = request.params;
-    // Check if user has excluded role
+
+    // Check role
     const role = await UserRole.findOne({ user_id });
     if (role && ["patient", "admin"].includes(role.role_type)) {
       return reply.code(403).send({ error: "Access denied for this role" });
     }
 
-    const profile = await UserProfile.findOne({ user_id });
-    if (!profile) return reply.code(404).send({ error: 'Profile not found' });
+    // Base profile
+    const profile = await UserProfile.findOne({ user_id })
+      .populate("user_id", "email username"); // populate user info
+    if (!profile) return reply.code(404).send({ error: "Profile not found" });
 
-    return profile;
+    // Role-specific profile
+    let roleProfile = null;
+    switch (role?.role_type) {
+      case "doctor":
+        roleProfile = await DoctorProfile.findOne({ user_id });
+        break;
+      case "nurse":
+        roleProfile = await NurseProfile.findOne({ user_id });
+        break;
+      case "counselor":
+        roleProfile = await CounselorProfile.findOne({ user_id });
+        break;
+      case "pharmacist":
+        roleProfile = await PharmacistProfile.findOne({ user_id });
+        break;
+      case "social_worker":
+        roleProfile = await SocialWorkerProfile.findOne({ user_id: profile.user_id }); 
+        break;
+      default:
+        break;
+    }
+
+    // Unified response
+    return {
+      ...profile.toObject(),
+      role_type: role?.role_type,
+      role_profile: roleProfile ? roleProfile.toObject() : null
+    };
   } catch (err) {
     console.error(err);
-    reply.code(500).send({ error: 'Internal Server Error' });
+    reply.code(500).send({ error: "Internal Server Error" });
   }
 };
+

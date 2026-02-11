@@ -61,7 +61,7 @@ export default async function userRoutes(fastify, option) {
     } 
     // Otherwise fetch from DB 
     const roles = await userRoleController.getUserRoles(request, reply); 
-    // Cache for 5 minutes 
+    // Cache for 1 hour
     await redis.set(cacheKey, JSON.stringify(roles), "EX", 3600);
     console.log("============================ DB ROLES ==============================");
     console.log(roles);
