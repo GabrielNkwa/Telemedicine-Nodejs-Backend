@@ -1,6 +1,7 @@
 import UserProfile from "../../models/users/userProfile.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import fs from "fs";
+import UserRole from "../../models/users/userRole.model.js"
 
 import cloudinary from "cloudinary"; 
 
@@ -211,10 +212,70 @@ export const updateProfile = async (request, reply) => {
   }
 };
 
+export const getUsersProfile = async (request, reply) => {
+  try {
+    const excludedRoles = ["patient", "admin"];
+
+    // Extract filter role from query params
+    const { search } = request.query || {};
+    const queryKeys = Object.keys(request.query || {});
+    let filterRole = null;
+    
+    if (queryKeys.length > 0 && queryKeys[0] !== "search") {
+      filterRole = queryKeys[0].toLowerCase(); // normalize
+    }
+
+    // Block excluded roles
+    if (filterRole && excludedRoles.includes(filterRole)) {
+      return reply.code(403).send({ error: "Access denied for this role" }); 
+    }
+
+    // Build role query
+    let roleQuery = {};
+    if (filterRole) {
+      roleQuery.role_type = filterRole;
+    } else {
+      roleQuery.role_type = { $nin: excludedRoles };
+    }
+
+    // Get userIds for allowed roles
+    const roles = await UserRole.find(roleQuery).select("user_id role_type");
+    const userIds = roles.map(r => r.user_id);
+
+    // Build profile query
+    let profileQuery = { user_id: { $in: userIds } };
+
+    // Add search filter if provided
+    if (request.query.search) {
+      const searchRegex = new RegExp(request.query.search, "i"); // case-insensitive
+      profileQuery.$or = [
+        { first_name: searchRegex }, 
+        { last_name: searchRegex }, 
+        { middle_name: searchRegex }
+      ]
+    }
+
+    // Fetch profiles for those userIds
+    const profiles = await UserProfile.find(profileQuery);
+    if (!profiles || profiles.length === 0) return reply.code(404).send({ error: 'Profiles not found' });
+
+    return profiles;
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: 'Internal Server Error' });
+  }
+};
 
 export const getProfile = async (request, reply) => {
   try {
-    const profile = await UserProfile.findOne({ user_id: request.user._id });
+    const { user_id } = request.params;
+    // Check if user has excluded role
+    const role = await UserRole.findOne({ user_id });
+    if (role && ["patient", "admin"].includes(role.role_type)) {
+      return reply.code(403).send({ error: "Access denied for this role" });
+    }
+
+    const profile = await UserProfile.findOne({ user_id });
     if (!profile) return reply.code(404).send({ error: 'Profile not found' });
 
     return profile;

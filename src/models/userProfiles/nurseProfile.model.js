@@ -91,7 +91,6 @@ nurseProfileSchema.set("toJSON", {
         delete ret.license_number;
         delete ret.license_type;
         delete ret.license_expiry_date;
-        delete ret.credentials_verified;
         delete ret.verified_by;
         return ret;
     }

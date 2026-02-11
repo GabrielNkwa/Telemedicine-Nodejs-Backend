@@ -201,6 +201,13 @@ organizationSchema.pre("save", function() {
 // Geospatial index for coordinates
 organizationSchema.index({ coordinates_lat: 1, coordinates_lng: 1 });
 
+organizationSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.logo_url.publicId;
+        return ret;
+    }
+})
+
 const Organization = mongoose.model("Organization", organizationSchema);
 
 export default Organization;

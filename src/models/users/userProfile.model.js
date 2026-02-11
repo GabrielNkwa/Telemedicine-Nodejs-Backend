@@ -122,6 +122,12 @@ userProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
+userProfileSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        delete ret.profile_photo_url.publicId;
+        return ret;
+    }
+})
 
 const UserProfile = mongoose.model("UserProfile", userProfileSchema);
 

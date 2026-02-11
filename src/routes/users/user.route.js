@@ -76,8 +76,41 @@ export default async function userRoutes(fastify, option) {
   });
 
   // User Profile Routes
-  fastify.get("/get-profile", { preHandler: fastify.authenticate }, async (request, reply) => {
-    const cacheKey = `userProfile:${request.user._id}`;
+  fastify.get("/get-profile/all", { preHandler: fastify.authenticate }, async (request, reply) => {
+   
+    const queryKeys = Object.keys(request.query || {});
+    const isSearch = queryKeys.includes("search");
+
+    // If it's a search query, skip cache entirely
+    if (isSearch) {
+      const profiles = await userProfileController.getUsersProfile(request, reply);
+      console.log("============================ DB PROFILE (SEARCH) ==============================")
+      console.log(profiles);
+      return profiles; // no caching
+    }
+
+    const filterKey = queryKeys.length > 0 ? queryKeys.join("_") : "all";
+    // Build cache key based on query params
+    const cacheKey = `userProfile:${filterKey}`;
+
+    // Try cache first
+    const cachedProfiles = await redis.get(cacheKey);
+    if (cachedProfiles) {
+      console.log("============================ CACHED PROFILE ==============================");
+      console.log(JSON.parse(cachedProfiles));
+      return reply.code(200).send(JSON.parse(cachedProfiles));
+    }
+    // Otherwise fetch from DB via controller
+    const profiles = await userProfileController.getUsersProfile(request, reply);
+    console.log("============================ DB PROFILE ==============================");
+    console.log(profiles);
+    // Cache for 1 hour
+    await redis.set(cacheKey, JSON.stringify(profiles), "EX", 60);
+    return profiles;
+  })
+
+  fastify.get("/get-profile/:user_id", { preHandler: fastify.authenticate }, async (request, reply) => {
+    const cacheKey = `userProfile:${request.params.user_id}`;
     // Try cache first
     const cachedProfile = await redis.get(cacheKey);
     if (cachedProfile) {
@@ -89,16 +122,24 @@ export default async function userRoutes(fastify, option) {
     const profile = await userProfileController.getProfile(request, reply);
     console.log("============================ DB PROFILE ==============================");
     console.log(profile);
-    // Cache for 5 minutes
+    // Cache for 1 hour
     await redis.set(cacheKey, JSON.stringify(profile), "EX", 3600);
     return profile;
   });
 
-  fastify.put(
-    "/create-profile",
-    { preHandler: fastify.authenticate },
+  fastify.put("/create-profile", { preHandler: fastify.authenticate },
     async (request, reply) => {
       await parseImageUpload(request)
+      await redis.del(`userProfile:all`)
+      await redis.del(`userProfile:doctor`);
+      await redis.del(`userProfile:nurse`);
+      await redis.del(`userProfile:pharmacist`);
+      await redis.del(`userProfile:social_worker`);
+      await redis.del(`userProfile:counselor`);
+      await redis.del(`userProfile:lab_technician`);
+      await redis.del(`userProfile:care_coordinator`);
+      await redis.del(`userProfile:community_health_worker`);
+
       return userProfileController.createProfile(request, reply);
     }
   );
@@ -107,6 +148,16 @@ export default async function userRoutes(fastify, option) {
     await parseImageUpload(request);
     const result = await userProfileController.updateProfile(request, reply);
     // Invalidate cache after update
+    await redis.del(`userProfile:all`)
+    await redis.del(`userProfile:doctor`);
+    await redis.del(`userProfile:nurse`);
+    await redis.del(`userProfile:pharmacist`);
+    await redis.del(`userProfile:social_worker`);
+    await redis.del(`userProfile:counselor`);
+    await redis.del(`userProfile:lab_technician`);
+    await redis.del(`userProfile:care_coordinator`);
+    await redis.del(`userProfile:community_health_worker`);
+
     await redis.del(`userProfile:${request.user._id}`);
     return result;
   });

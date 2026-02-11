@@ -54,8 +54,6 @@ adminProfileSchema.pre("save", function(next) {
     next();
 });
 
-
-
 const AdminProfile = mongoose.model("AdminProfile", adminProfileSchema);
 
 export default AdminProfile;

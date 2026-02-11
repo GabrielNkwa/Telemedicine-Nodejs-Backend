@@ -94,7 +94,6 @@ socialWorkerProfileSchema.set("toJSON", {
     transform: (doc, ret) => {
         delete ret.license_number;
         delete ret.license_type;
-        delete ret.credentials_verified;
         delete ret.verified_by;
         return ret;
     }
