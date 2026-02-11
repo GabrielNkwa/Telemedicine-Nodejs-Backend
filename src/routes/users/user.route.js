@@ -105,7 +105,7 @@ export default async function userRoutes(fastify, option) {
     console.log("============================ DB PROFILE ==============================");
     console.log(profiles);
     // Cache for 1 hour
-    await redis.set(cacheKey, JSON.stringify(profiles), "EX", 60);
+    await redis.set(cacheKey, JSON.stringify(profiles), "EX", 3600);
     return profiles;
   })
 
