@@ -71,7 +71,7 @@ export default async function userRoutes(fastify, option) {
   fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole] }, async (request, reply) => {
     const result = await userRoleController.approveRole(request, reply);
     // Invalidate cache
-    await redis.del(`userRoles:${request.user._id}`);
+    await redis.del(`userRoles:${request.params.user_id}`);
     return result;
   });
 
@@ -108,6 +108,9 @@ export default async function userRoutes(fastify, option) {
     await redis.set(cacheKey, JSON.stringify(profiles), "EX", 3600);
     return profiles;
   })
+
+
+  
 
   fastify.get("/get-profile/:user_id", { preHandler: fastify.authenticate }, async (request, reply) => {
     const cacheKey = `userProfile:${request.params.user_id}`;

@@ -222,22 +222,20 @@ export const getUsersProfile = async (request, reply) => {
   try {
     const excludedRoles = ["patient", "admin"];
 
-    // Extract filter role from query params
-    const { search } = request.query || {};
-    const queryKeys = Object.keys(request.query || {});
-    let filterRole = null;
-    
-    if (queryKeys.length > 0 && queryKeys[0] !== "search") {
-      filterRole = queryKeys[0].toLowerCase(); // normalize
-    }
+    // Extract params
+    const { search, filter, page = 1, limit = 10 } = request.query || {};
+
+    // Normalize filter role if provided
+    const filterRole = filter ? filter.toLowerCase() : null;
 
     // Block excluded roles
     if (filterRole && excludedRoles.includes(filterRole)) {
-      return reply.code(403).send({ error: "Access denied for this role" }); 
+      return reply.code(403).send({ error: "Access denied for this role" });
     }
 
-    let roleQuery = filterRole 
-      ? { role_type: filterRole } 
+    // Build role query
+    const roleQuery = filterRole
+      ? { role_type: filterRole }
       : { role_type: { $nin: excludedRoles } };
 
     // Get userIds for allowed roles
@@ -248,60 +246,81 @@ export const getUsersProfile = async (request, reply) => {
     let profileQuery = { user_id: { $in: userIds } };
 
     // Add search filter if provided
-    if (request.query.search) {
-      const escapedSearch = request.query.search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const searchRegex = new RegExp(escapedSearch, "i"); // case-insensitive
+    if (search) {
+      const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escapedSearch, "i");
       profileQuery.$or = [
-        { first_name: searchRegex }, 
-        { last_name: searchRegex }, 
+        { first_name: searchRegex },
+        { last_name: searchRegex },
         { middle_name: searchRegex }
-      ]
+      ];
     }
 
-    // Fetch profiles for those userIds
-    const profiles = await UserProfile.find(profileQuery).populate("user_id", "email username");
-    if (!profiles || profiles.length === 0) return reply.code(404).send({ error: 'Profiles not found' });
+    // Pagination setup
+    const currentPage = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitPerPage = Math.min(Math.max(1, parseInt(String(limit), 10) || 10), 100);
+    const skip = (currentPage - 1) * limitPerPage;
+
+    // Count total profiles
+    const totalProfiles = await UserProfile.countDocuments(profileQuery);
+
+    // Fetch profiles with pagination
+    const profiles = await UserProfile.find(profileQuery)
+      .populate("user_id", "email username")
+      .skip(skip)
+      .limit(limitPerPage);
 
     // Enrich with role-specific profile
-    const enriched = await Promise.all( 
-      profiles.map(async profile => { 
-        const role = roles.find(r => String(r.user_id) === String(profile.user_id._id)); 
-        let roleProfile = null; 
-        
-        switch (role?.role_type) { 
+    const enriched = await Promise.all(
+      profiles.map(async profile => {
+        const role = roles.find(r => String(r.user_id) === String(profile.user_id._id));
+        let roleProfile = null;
+        switch (role?.role_type) {
           case "doctor": 
             roleProfile = await DoctorProfile.findOne({ user_id: profile.user_id }); 
-            break; 
+            break;
           case "nurse": 
             roleProfile = await NurseProfile.findOne({ user_id: profile.user_id }); 
-            break; 
+            break;
           case "counselor": 
             roleProfile = await CounselorProfile.findOne({ user_id: profile.user_id }); 
-            break; 
+            break;
           case "pharmacist": 
             roleProfile = await PharmacistProfile.findOne({ user_id: profile.user_id }); 
-            break; 
-          case "social_worker":
+            break;
+          case "social_worker": 
             roleProfile = await SocialWorkerProfile.findOne({ user_id: profile.user_id }); 
             break;
-          default: 
-            break; 
         }
-
-        return { 
-          ...profile.toObject(), 
-          role_type: role?.role_type, 
-          role_profile: roleProfile ? roleProfile.toObject() : null 
+        return {
+          ...profile.toObject(),
+          role_type: role?.role_type,
+          role_profile: roleProfile ? roleProfile.toObject() : null
         };
       })
-    )
+    );
 
-    return enriched;
+    const totalPages = Math.ceil(totalProfiles / limitPerPage);
+
+    const response = {
+      data: enriched,
+      pagination: {
+        page: currentPage,
+        limit: limitPerPage,
+        total: totalProfiles,
+        totalPages,
+        nextPage: currentPage < totalPages ? currentPage + 1 : null,
+        prevPage: currentPage > 1 ? currentPage - 1 : null
+      }
+    }
+
+    return response;
   } catch (err) {
     console.error(err);
-    return reply.code(500).send({ error: 'Internal Server Error' });
+    return reply.code(500).send({ error: "Internal Server Error" });
   }
 };
+
 
 export const getProfile = async (request, reply) => {
   try {
