@@ -28,6 +28,7 @@ import patientProfileRoutes from "./src/routes/users/patientProfile.routes.js"
 import pharmacistProfileRoutes from "./src/routes/users/pharmacistProfile.routes.js"
 import socialWorkerProfileRoutes from "./src/routes/users/socialWorkerProfile.routes.js"
 import adminProfileRoutes from "./src/routes/users/adminProfile.routes.js"
+import appointmentRoutes from './src/routes/appointments/appointments.routes.js';
 
 // import { initRealtimecomm } from './src/services'
 
@@ -99,6 +100,7 @@ app.register(patientProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(pharmacistProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(socialWorkerProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(adminProfileRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(appointmentRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (req, reply) => {

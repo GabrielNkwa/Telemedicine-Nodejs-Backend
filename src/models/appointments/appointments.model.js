@@ -10,9 +10,9 @@ const appointmentSchema = new mongoose.Schema({
         required: true
     },
 
-    patient_id: {
+    scheduler_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "PatientProfile", // foreign key reference to PatientProfile model
+        ref: "UserProfile", // foreign key reference to PatientProfile model
         required: true,
         index: true
     },
@@ -26,16 +26,16 @@ const appointmentSchema = new mongoose.Schema({
 
     provider_type: {
         type: String,
-        enum: ["doctor", "nurse", "counselor", "social_worker"],
+        enum: ["doctor", "nurse", "pharmacist", "counselor", "social_worker"],
         required: true
     },
 
-    organization_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
-        default: null,
-        index: true
-    },
+    // organization_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     ref: "Organization",
+    //     default: null,
+    //     index: true
+    // },
 
     appointment_type: {
         type: String,
@@ -93,21 +93,21 @@ const appointmentSchema = new mongoose.Schema({
         default: null
     },
 
-    appointment_notes: {
-        type: String,
-        default: null
-    },
+    // appointment_notes: {
+    //     type: String,
+    //     default: null
+    // },
 
     cancellation_reason: {
         type: String,
         default: null
     },
 
-    cancelled_by: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        default: null
-    },
+    // cancelled_by: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     ref: "User",
+    //     default: null
+    // },
 
     cancelled_at: {
         type: Date,
@@ -119,15 +119,15 @@ const appointmentSchema = new mongoose.Schema({
         default: false
     },
 
-    follow_up_required: {
-        type: Boolean,
-        default: false
-    },
+    // follow_up_required: {
+    //     type: Boolean,
+    //     default: false
+    // },
 
-    follow_up_date: {
-        type: Date,
-        default: null
-    },
+    // follow_up_date: {
+    //     type: Date,
+    //     default: null
+    // },
 
     created_at: {
         type: Date,
@@ -146,18 +146,6 @@ appointmentSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
-
-// Indexes
-appointmentSchema.index({ patient_id: 1 });
-appointmentSchema.index({ provider_id: 1 });
-appointmentSchema.index({ organization_id: 1 });
-appointmentSchema.index({ status: 1 });
-appointmentSchema.index({ scheduled_start_time: 1 });
-appointmentSchema.index({ appointment_type: 1 });
-
-// Composite indexes
-appointmentSchema.index({ provider_id: 1, scheduled_start_time: 1 });
-appointmentSchema.index({ patient_id: 1, scheduled_start_time: 1 });
 
 const Appointment = mongoose.model("Appointment", appointmentSchema);
 

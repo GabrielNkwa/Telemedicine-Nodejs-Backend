@@ -266,14 +266,17 @@ export const getUsersProfile = async (request, reply) => {
 
     // Fetch profiles with pagination
     const profiles = await UserProfile.find(profileQuery)
+      .sort({ created_at: -1, _id: -1 })
       .populate("user_id", "email username")
       .skip(skip)
       .limit(limitPerPage);
 
     // Enrich with role-specific profile
+    const roleByUserId = new Map(roles.map(r => [String(r.user_id), r]));
+     
     const enriched = await Promise.all(
       profiles.map(async profile => {
-        const role = roles.find(r => String(r.user_id) === String(profile.user_id._id));
+        const role = roleByUserId.get(String(profile.user_id._id));
         let roleProfile = null;
         switch (role?.role_type) {
           case "doctor": 
