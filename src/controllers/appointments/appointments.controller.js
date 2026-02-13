@@ -3,7 +3,8 @@ import Appointment from "../../models/appointments/appointments.model.js";
 // Create appointment
 export async function createAppointment(request, reply) {
   try {
-    const { scheduler_id, provider_id, provider_type, appointment_type, consultation_reason, scheduled_start_time, scheduled_end_time } = request.body;
+    const { provider_id, provider_type, appointment_type, consultation_reason, scheduled_start_time, scheduled_end_time } = request.body;
+    const scheduler_id = request.user._id;
 
     if (!scheduler_id || !provider_id || !provider_type || !appointment_type || !consultation_reason) {
       return reply.code(400).send({ error: "Missing required fields" });
@@ -46,7 +47,7 @@ export async function getAllUserAppointments(request, reply) {
       return reply.code(404).send({ error: "No appointments found" });
     }
 
-    reply.send(appointments);
+    return appointments;
   } catch (err) {
     reply.code(500).send({ error: "Server error" });
   }
@@ -63,7 +64,7 @@ export async function getAppointment(request, reply) {
 
     if (!appointment) return reply.code(404).send({ error: "Appointment not found" });
 
-    reply.send(appointment);
+    return appointment;
   } catch (err) {
     reply.code(500).send({ error: "Server error" });
   }
@@ -89,7 +90,7 @@ export async function updateAppointment(request, reply) {
       allowedFields = ["consultation_reason", "appointment_type", "scheduled_start_time", "scheduled_end_time"];
     } else if (appointment.provider_id.toString() === userId.toString()) {
       // Provider allowed fields
-      allowedFields = ["status", "appointment_notes", "cancellation_reason", "location_address"];
+      allowedFields = ["status", , "cancellation_reason", "location_address", "prefered_start_time", "prefered_end_time"];
     } else {
       return reply.code(403).send({ error: "Forbidden: You cannot update this appointment" });
     }

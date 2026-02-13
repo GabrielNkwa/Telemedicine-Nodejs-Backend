@@ -12,7 +12,7 @@ const appointmentSchema = new mongoose.Schema({
 
     scheduler_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "UserProfile", // foreign key reference to PatientProfile model
+        ref: "User", // foreign key reference to PatientProfile model
         required: true,
         index: true
     },
@@ -65,6 +65,17 @@ const appointmentSchema = new mongoose.Schema({
     scheduled_end_time: {
         type: Date,
         required: true
+    },
+
+    prefered_start_time: {
+        type: Date,
+        default: null,
+        index: true
+    },
+
+    prefered_end_time: {
+        type: Date,
+        default: null,
     },
 
     actual_start_time: {
