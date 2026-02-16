@@ -16,8 +16,8 @@ export default async function appointmentRoutes(fastify, option) {
             preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole] 
         }, 
         async (request, reply) => {
-            await redis.del(`appointments:all`);
             await redis.del(`appointments:${request.user._id}`)
+            await redis.del(`appointments:all:${request.user._id}`);
             return createAppointment(request, reply);
         }
     );
@@ -26,7 +26,7 @@ export default async function appointmentRoutes(fastify, option) {
             preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ]
         },
         async (request, reply) => {
-            const cacheKey = `appointments:all`
+            const cacheKey = `appointments:all:${request.user._id}`
 
             // Try cache first
             const cachedAppointments = await redis.get(cacheKey);
@@ -52,7 +52,7 @@ export default async function appointmentRoutes(fastify, option) {
             preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ] 
         },
         async (request, reply) => {
-            const cacheKey = `appointments:${request.user._id}`
+             const cacheKey = `appointments:${request.user._id}:${request.params.id}`
 
             // Try cache first
             const cachedAppointment = await redis.get(cacheKey);
@@ -78,8 +78,8 @@ export default async function appointmentRoutes(fastify, option) {
             preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ] 
         },
         async (request, reply) => {
-            await redis.del(`appointments:all`)
-            await redis.del(`appointments:${request.user._id}`)
+            await redis.del(`appointments:all:${request.user._id}`);
+            await redis.del(`appointments:${request.user._id}:${request.params.appointment_id}`);
             return updateAppointment(request, reply);
         }
     );
@@ -88,8 +88,8 @@ export default async function appointmentRoutes(fastify, option) {
             preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ]
         },
         async (request, reply) => {
-            await redis.del(`appointments:all`)
-            await redis.del(`appointments:${request.user._id}`)
+            await redis.del(`appointments:all:${request.user._id}`);
+            await redis.del(`appointments:${request.user._id}:${request.params.appointment_id}`);
             return deleteAppointment(request, reply);
         }
     );

@@ -12,7 +12,7 @@ const dataAccessLogSchema = new mongoose.Schema({
 
     patient_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "PatientProfile", // foreign key reference to PatientProfile model
+        ref: "User", // foreign key reference to PatientProfile model
         required: true,
         index: true
     },
@@ -31,17 +31,17 @@ const dataAccessLogSchema = new mongoose.Schema({
         index: true
     },
 
-    data_type: {
-        type: String,
-        maxlength: 100,
-        required: true,
-        index: true
-    },
+    // data_type: {
+    //     type: String,
+    //     maxlength: 100,
+    //     required: true,
+    //     index: true
+    // },
 
-    record_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: true
-    },
+    // record_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     required: true
+    // },
 
     access_reason: {
         type: String,
@@ -54,30 +54,20 @@ const dataAccessLogSchema = new mongoose.Schema({
         index: true
     },
 
-    ip_address: {
-        type: String,
-        maxlength: 45,
-        required: true
-    },
+    // ip_address: {
+    //     type: String,
+    //     maxlength: 45,
+    //     required: true
+    // },
 
-    session_id: {
-        type: String,
-        maxlength: 100,
-        required: true
-    }
+    // session_id: {
+    //     type: String,
+    //     maxlength: 100,
+    //     required: true
+    // }
 
 }, { timestamps: false }); // explicit access_timestamp field
 
-// Indexes
-dataAccessLogSchema.index({ patient_id: 1 });
-dataAccessLogSchema.index({ accessed_by: 1 });
-dataAccessLogSchema.index({ access_type: 1 });
-dataAccessLogSchema.index({ access_timestamp: 1 });
-dataAccessLogSchema.index({ data_type: 1 });
-
-// Composite indexes
-dataAccessLogSchema.index({ patient_id: 1, access_timestamp: 1 });
-dataAccessLogSchema.index({ accessed_by: 1, access_timestamp: 1 });
 
 const DataAccessLog = mongoose.model("DataAccessLog", dataAccessLogSchema);
 
