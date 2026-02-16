@@ -1,5 +1,5 @@
 import DataAccessLog from "../../models/auditAndCompliance/dataAccessLogs.model.js";
-import PatientProfile from "../../models/userProfiles/patientProfile.model.js"
+import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
 
 // Create a new access log
 export async function createAccessLog(request, reply) {
@@ -9,19 +9,22 @@ export async function createAccessLog(request, reply) {
         }
 
         const patient_id = request.user._id;
-        const { access_type, access_reason, accessed_by } = request.body;
+        const { access_type, access_reason, allowed_user_id } = request.body;
 
         const log = new DataAccessLog({
             patient_id,
-            accessed_by,
+            allowed_user_id,
+            accessed_by: request.user._id,
             access_type,
-            access_reason: access_reason || null
+            access_reason: access_reason || null,
+            ip_address: request.ip,
+            session_id: request.session?.id || request.user.session_id
         });
 
         await log.save();
         return reply.code(201).send(log);
     } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
+        return reply.code(500).send({ message: "Server error" });
     }
 }
 
@@ -34,38 +37,21 @@ export async function updateAccessLog(request, reply) {
         const patient_id = request.user._id;
         const { access_type, access_reason } = request.body;
 
-        const log = await DataAccessLog.findOneAndUpdate({
-            patient_id,
-            access_type,
-            access_reason: access_reason || null
-        });
+        const log = await DataAccessLog.findOneAndUpdate(
+            { patient_id, access_type },
+            {
+                access_reason: access_reason || null,
+                ip_address: request.ip,
+                session_id: request.session?.id || request.user.session_id
+            },
+            { new: true }
+        );
 
-        await log.save();
-        return reply.code(201).send(log);
-    } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
-    }
-}
-
-// Get logs for a specific patient
-export async function getPatientProfile(request, reply) {
-    try {
-        const patientId = request.params.patientId;
-        if (!request.user) {
-            return reply.code(401).send({ message: "Unauthorized" });
+        if (!log) {
+            return reply.code(404).send({ message: "Access log not found" });
         }
 
-        const logs = await DataAccessLog.find({ accessed_by: request.user._id, patient_id: request.params.patientId })
-        if (!logs) {
-            return reply.code(401).send({ message: "Unauthorized" });
-        }
-
-        const patientProfile = await PatientProfile.findOne({ user_id: patientId})
-        if (!patientProfile) {
-            return reply.code(404).send({message: "Patient Profile not found"})
-        }
-
-        return reply.code(200).send(patientProfile);
+        return reply.code(200).send(log);
     } catch (error) {
         return reply.code(500).send({ message: "Server error", error: error.message });
     }
@@ -76,14 +62,12 @@ export async function editPatientProfile(request, reply) {
     try {
         const patientId = request.params.patientId;
 
-        // Must be authenticated
         if (!request.user) {
             return reply.code(401).send({ message: "Unauthorized" });
         }
 
-        // Check if user has an "edit" access log for this patient
         const log = await DataAccessLog.findOne({
-            accessed_by: request.user._id,
+            allowed_user_id: request.user._id,
             patient_id: patientId,
             access_type: "edit"
         });
@@ -92,13 +76,11 @@ export async function editPatientProfile(request, reply) {
             return reply.code(403).send({ message: "Forbidden: No edit permission" });
         }
 
-        // Find patient profile
         const patientProfile = await PatientProfile.findOne({ user_id: patientId });
         if (!patientProfile) {
             return reply.code(404).send({ message: "Patient Profile not found" });
         }
 
-        // Update allowed fields
         const updateFields = [
             "height_cm", "weight_kg", "preferred_pharmacy_id",
             "allergies", "chronic_conditions", "current_medications",
@@ -118,10 +100,37 @@ export async function editPatientProfile(request, reply) {
             patient_id: patientId,
             accessed_by: request.user._id,
             access_type: "edit",
-            access_reason: request.body.access_reason || "Profile update"
+            access_reason: request.body.access_reason || "Profile update",
+            ip_address: request.ip,
+            session_id: request.session?.id || request.user.session_id
         });
 
         await editLog.save();
+
+        return reply.code(200).send(patientProfile);
+    } catch (error) {
+        return reply.code(500).send({ message: "Server error", error: error.message });
+    }
+}
+
+
+// Get logs for a specific patient
+export async function getPatientProfile(request, reply) {
+    try {
+        const patientId = request.params.patientId;
+        if (!request.user) {
+            return reply.code(401).send({ message: "Unauthorized" });
+        }
+
+        const logs = await DataAccessLog.findOneAndUpdate({ allowed_user_id: request.user._id, patient_id: request.params.patientId, accessed_by: request.user._id})
+        if (!logs) {
+            return reply.code(401).send({ message: "Unauthorized" });
+        }
+
+        const patientProfile = await PatientProfile.findOne({ user_id: patientId})
+        if (!patientProfile) {
+            return reply.code(404).send({message: "Patient Profile not found"})
+        }
 
         return reply.code(200).send(patientProfile);
     } catch (error) {

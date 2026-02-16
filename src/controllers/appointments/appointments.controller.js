@@ -90,7 +90,7 @@ export async function updateAppointment(request, reply) {
       allowedFields = ["consultation_reason", "appointment_type", "scheduled_start_time", "scheduled_end_time"];
     } else if (appointment.provider_id.toString() === userId.toString()) {
       // Provider allowed fields
-      allowedFields = ["status", "cancellation_reason", "location_address", "prefered_start_time", "prefered_end_time"];
+      allowedFields = ["status", "cancellation_reason", "location_address", "preffered_start_time", "preffered_end_time"];
     } else {
       return reply.code(403).send({ error: "Forbidden: You cannot update this appointment" });
     }

@@ -7,7 +7,6 @@ import {
     updateAccessLog 
 } from "../../controllers/auditAndCompliance/dataAccessLogs.controller.js";
 
-
 async function dataAccessLogRoutes(fastify, options) {
     // Create log entry
     fastify.post("/access-logs/create", {
@@ -15,16 +14,21 @@ async function dataAccessLogRoutes(fastify, options) {
         schema: {
             body: {
                 type: "object",
-                required: ["patient_id", "access_type"],
+                required: ["allowed_user_id", "access_type"],
                 properties: {
                     patient_id: { type: "string" },
+                    allowed_user_id: { type: "string" },
                     access_type: { type: "string", enum: ["view", "edit", "download", "print", "share"] },
                     access_reason: { type: "string" }
                 }
             }
         }
-    }, createAccessLog);
+    }, async (request, reply) => {
+        // Controllers now capture request.ip and request.session?.id
+        return createAccessLog(request, reply);
+    });
 
+    // Update log entry
     fastify.put("/access-logs/update", {
         preHandler: [fastify.authenticate, checkPatientRole],
         schema: {
@@ -38,8 +42,11 @@ async function dataAccessLogRoutes(fastify, options) {
                 }
             }
         }
-    }, updateAccessLog);
+    }, async (request, reply) => {
+        return updateAccessLog(request, reply);
+    });
 
+    // Edit patient profile
     fastify.put("/access-logs/patient/:patientId", {
         preHandler: [fastify.authenticate, checkActiveRole],
         schema: {
@@ -64,11 +71,13 @@ async function dataAccessLogRoutes(fastify, options) {
                 }
             }
         }
-    }, editPatientProfile);
+    }, async (request, reply) => {
+        return editPatientProfile(request, reply);
+    });
 
     // Get logs for a patient
     fastify.get("/access-logs/patient/:patientId", {
-        preHandler: [fastify.authenticate, checkPatientRole],
+        preHandler: [fastify.authenticate, checkActiveRole],
         schema: {
             params: {
                 type: "object",
@@ -77,13 +86,16 @@ async function dataAccessLogRoutes(fastify, options) {
                 }
             }
         }
-    }, getPatientProfile);
+    }, async (request, reply) => {
+        return getPatientProfile(request, reply);
+    });
 
     // Get logs for a user (admin only)
     fastify.get("/access-logs/user/:userId", {
-        preHandler: [fastify.authenticate],
-        
-    }, getUserLogs);
+        preHandler: [fastify.authenticate, checkPatientRole],
+    }, async (request, reply) => {
+        return getUserLogs(request, reply);
+    });
 }
 
 export default dataAccessLogRoutes;

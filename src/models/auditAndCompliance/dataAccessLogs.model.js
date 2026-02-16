@@ -12,7 +12,14 @@ const dataAccessLogSchema = new mongoose.Schema({
 
     patient_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User", // foreign key reference to PatientProfile model
+        ref: "User", // foreign key reference to User model
+        required: true,
+        index: true
+    },
+
+    allowed_user_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
@@ -54,17 +61,17 @@ const dataAccessLogSchema = new mongoose.Schema({
         index: true
     },
 
-    // ip_address: {
-    //     type: String,
-    //     maxlength: 45,
-    //     required: true
-    // },
+    ip_address: {
+        type: String,
+        maxlength: 45,
+        required: true
+    },
 
-    // session_id: {
-    //     type: String,
-    //     maxlength: 100,
-    //     required: true
-    // }
+    session_id: {
+        type: String,
+        maxlength: 100,
+        required: true
+    }
 
 }, { timestamps: false }); // explicit access_timestamp field
 

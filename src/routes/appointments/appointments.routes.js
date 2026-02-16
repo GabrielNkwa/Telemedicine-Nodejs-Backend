@@ -89,7 +89,7 @@ export default async function appointmentRoutes(fastify, option) {
         },
         async (request, reply) => {
             await redis.del(`appointments:all:${request.user._id}`);
-            await redis.del(`appointments:${request.user._id}:${request.params.appointment_id}`);
+            await redis.del(`appointments:${request.user._id}:${request.params.id}`);
             return deleteAppointment(request, reply);
         }
     );
