@@ -47,7 +47,7 @@ export async function updateAccessLog(request, reply) {
             { new: true }
         );
 
-        if (!logs || logs.length === 0) {
+        if (!log || log.length === 0) {
             return reply.code(404).send({ message: "Access log not found" });
         }
 
@@ -72,7 +72,7 @@ export async function editPatientProfile(request, reply) {
             access_type: "edit"
         });
 
-        if (!logs || logs.length === 0) {
+        if (!log) {
             return reply.code(403).send({ message: "Forbidden: No edit permission" });
         }
 
@@ -122,8 +122,8 @@ export async function getPatientProfile(request, reply) {
             return reply.code(401).send({ message: "Unauthorized" });
         }
 
-        const logs = await DataAccessLog.findOne({ allowed_user_id: request.user._id, patient_id: request.params.patientId });
-        if (!logs || logs.length === 0) {
+        const log = await DataAccessLog.findOne({ allowed_user_id: request.user._id, patient_id: request.params.patientId });
+        if (!log) {
             return reply.code(401).send({ message: "Unauthorized" });
         }
 
