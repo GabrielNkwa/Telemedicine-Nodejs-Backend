@@ -12,7 +12,7 @@ const consentRecordSchema = new mongoose.Schema({
 
     patient_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "PatientProfile", // foreign key reference to PatientProfile model
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
@@ -91,15 +91,6 @@ consentRecordSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
-
-// Indexes
-consentRecordSchema.index({ patient_id: 1 });
-consentRecordSchema.index({ consent_type: 1 });
-consentRecordSchema.index({ granted: 1 });
-consentRecordSchema.index({ expires_at: 1 });
-
-// Composite index
-consentRecordSchema.index({ patient_id: 1, consent_type: 1 });
 
 const ConsentRecord = mongoose.model("ConsentRecord", consentRecordSchema);
 

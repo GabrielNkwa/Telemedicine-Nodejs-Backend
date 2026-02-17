@@ -32,6 +32,7 @@ import socialWorkerProfileRoutes from "./src/routes/users/socialWorkerProfile.ro
 import adminProfileRoutes from "./src/routes/users/adminProfile.routes.js"
 import appointmentRoutes from './src/routes/appointments/appointments.routes.js';
 import dataAccessLogRoutes from './src/routes/auditAndCompliance/dataAccessLogs.routes.js';
+import consentRecordsRoutes from './src/routes/auditAndCompliance/consentRecord.routes.js'
 
 // import { initRealtimecomm } from './src/services'
 
@@ -50,9 +51,9 @@ await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
 await app.register(fastifyCookie, { secret: process.env.JWT_SECRET, hook: "onRequest" });
 // after registering fastifyCookie
 await app.register(fastifySession, {
-  secret: process.env.SESSION_SECRET, // must be a long random string
+  secret: process.env.SESSION_SECRET, 
   cookie: {
-    secure: process.env.NODE_ENV === "production", // only send over HTTPS in prod
+    secure: process.env.NODE_ENV === "production",
     httpOnly: true,
     sameSite: false,
     maxAge: 1000 * 60 * 60, // 1 hour,
@@ -116,14 +117,15 @@ app.register(socialWorkerProfileRoutes, { prefix: "/api/v1", redis: redisClient 
 app.register(adminProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(appointmentRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(dataAccessLogRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(consentRecordsRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Add request/response logging hooks
-app.addHook("onRequest", async (req, reply) => {
-  app.log.info({ method: req.method, url: req.url }, "Incoming request");
+app.addHook("onRequest", async (request, reply) => {
+  app.log.info({ method: request.method, url: request.url }, "Incoming request");
 });
 
-app.addHook("onResponse", async (req, reply) => {
-  app.log.info({ statusCode: reply.statusCode, url: req.url }, "Response sent");
+app.addHook("onResponse", async (request, reply) => {
+  app.log.info({ statusCode: reply.statusCode, url: request.url }, "Response sent");
 });
 
 // Rate Limiter Hook against bots or DDoS attacks
