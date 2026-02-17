@@ -10,6 +10,8 @@ import jwt from "jsonwebtoken"
 import helmet from "@fastify/helmet"
 import { RateLimiterRedis } from "rate-limiter-flexible"; 
 import Redis from "ioredis";
+import fastifySession from "@fastify/session"
+import RedisStore from "@mgcrea/fastify-session-redis-store";
 
 import connectToDB from "./src/database/db.js";
 
@@ -46,6 +48,17 @@ await app.register(bcryptPlugin);
 await app.register(helmet, { contentSecurityPolicy: false });
 await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
 await app.register(fastifyCookie, { secret: process.env.JWT_SECRET, hook: "onRequest" });
+// after registering fastifyCookie
+await app.register(fastifySession, {
+  secret: process.env.SESSION_SECRET, // must be a long random string
+  cookie: {
+    secure: process.env.NODE_ENV === "production", // only send over HTTPS in prod
+    maxAge: 1000 * 60 * 60, // 1 hour
+  }, 
+  store: new RedisStore({ client: redisClient })
+});
+
+
 
 // Rate Limiter setup 
 const rateLimiter = new RateLimiterRedis({

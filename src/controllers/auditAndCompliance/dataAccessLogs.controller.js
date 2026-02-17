@@ -35,10 +35,10 @@ export async function updateAccessLog(request, reply) {
         }
 
         const patient_id = request.user._id;
-        const { access_type, access_reason } = request.body;
+        const { access_type, access_reason, access_log_id } = request.body;
 
         const log = await DataAccessLog.findOneAndUpdate(
-            { patient_id, access_type },
+            { patient_id, access_log_id, access_type },
             {
                 access_reason: access_reason || null,
                 ip_address: request.ip,
@@ -53,7 +53,7 @@ export async function updateAccessLog(request, reply) {
 
         return reply.code(200).send(log);
     } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
+        return reply.code(500).send({ message: "Server error"});
     }
 }
 
@@ -109,7 +109,7 @@ export async function editPatientProfile(request, reply) {
 
         return reply.code(200).send(patientProfile);
     } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
+        return reply.code(500).send({ message: "Server error"});
     }
 }
 
@@ -122,7 +122,7 @@ export async function getPatientProfile(request, reply) {
             return reply.code(401).send({ message: "Unauthorized" });
         }
 
-        const logs = await DataAccessLog.findOneAndUpdate({ allowed_user_id: request.user._id, patient_id: request.params.patientId, accessed_by: request.user._id})
+        const logs = await DataAccessLog.findOne({ allowed_user_id: request.user._id, patient_id: request.params.patientId });
         if (!logs) {
             return reply.code(401).send({ message: "Unauthorized" });
         }
@@ -132,9 +132,9 @@ export async function getPatientProfile(request, reply) {
             return reply.code(404).send({message: "Patient Profile not found"})
         }
 
-        return reply.code(200).send(patientProfile);
+        return patientProfile;
     } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
+        return reply.code(500).send({ message: "Server error"});
     }
 }
 
@@ -147,8 +147,23 @@ export async function getUserLogs(request, reply) {
             return reply.code(404).send({message: "Data Access Logs not found"})
         }
 
-        return reply.code(200).send(logs);
+        return logs;
     } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
+        return reply.code(500).send({ message: "Server error"});
+    }
+}
+
+// Get user logs
+export async function getUserSpecificLogs(request, reply) {
+    try {
+
+        const logs = await DataAccessLog.find({ patient_id: request.params.patient_id })
+        if (!logs) {
+            return reply.code(404).send({message: "Data Access Logs not found"})
+        }
+
+        return logs;
+    } catch (error) {
+        return reply.code(500).send({ message: "Server error"});
     }
 }

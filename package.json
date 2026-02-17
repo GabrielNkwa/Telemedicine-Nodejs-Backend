@@ -15,8 +15,10 @@
   "dependencies": {
     "@fastify/cookie": "^11.0.2",
     "@fastify/helmet": "^13.0.2",
-    "@fastify/jwt": "^5.0.0",
+    "@fastify/jwt": "^10.0.0",
     "@fastify/multipart": "^9.4.0",
+    "@fastify/session": "^11.1.1",
+    "@mgcrea/fastify-session-redis-store": "^1.0.0",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.9.0",
     "dotenv": "^17.2.3",
