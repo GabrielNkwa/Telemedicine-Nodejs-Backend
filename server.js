@@ -53,12 +53,12 @@ await app.register(fastifySession, {
   secret: process.env.SESSION_SECRET, // must be a long random string
   cookie: {
     secure: process.env.NODE_ENV === "production", // only send over HTTPS in prod
-    maxAge: 1000 * 60 * 60, // 1 hour
+    httpOnly: true,
+    sameSite: false,
+    maxAge: 1000 * 60 * 60, // 1 hour,
   }, 
   store: new RedisStore({ client: redisClient })
 });
-
-
 
 // Rate Limiter setup 
 const rateLimiter = new RateLimiterRedis({

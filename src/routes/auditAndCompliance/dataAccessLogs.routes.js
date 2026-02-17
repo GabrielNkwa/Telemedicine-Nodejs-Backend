@@ -13,7 +13,7 @@ async function dataAccessLogRoutes(fastify, options) {
     const redis = options.redis;
 
     // Create log entry
-    fastify.post("/access-logs/create", {
+    fastify.post("/access-logs/create/:patient_id", {
         preHandler: [fastify.authenticate, checkPatientRole],
         schema: {
             body: {
@@ -30,17 +30,19 @@ async function dataAccessLogRoutes(fastify, options) {
         // Invalidate patient/user cache
         await redis.del(`accessLogs:patient:${request.user._id}`);
         await redis.del(`accessLogs:user:${request.user._id}`);
+        await redis.del(`accessLogs:admin:${request.params.patient_id}`)
         return createAccessLog(request, reply);
     });
 
     // Update log entry
-    fastify.put("/access-logs/update", {
+    fastify.put("/access-logs/update/:patient_id", {
         preHandler: [fastify.authenticate, checkPatientRole],
         schema: {
             body: {
                 type: "object",
-                required: ["patient_id", "access_type"],
+                required: ["access_log_id", "patient_id", "access_type"],
                 properties: {
+                    access_log_id: { type: "string" },
                     patient_id: { type: "string" },
                     access_type: { type: "string", enum: ["view", "edit", "download", "print", "share"] },
                     access_reason: { type: "string" }
@@ -50,6 +52,7 @@ async function dataAccessLogRoutes(fastify, options) {
     }, async (request, reply) => {
         await redis.del(`accessLogs:patient:${request.body.patient_id}`);
         await redis.del(`accessLogs:user:${request.user._id}`);
+        await redis.del(`accessLogs:admin:${request.params.patient_id}`)
         return updateAccessLog(request, reply);
     });
 
@@ -80,6 +83,7 @@ async function dataAccessLogRoutes(fastify, options) {
         }
     }, async (request, reply) => {
         await redis.del(`accessLogs:patient:${request.params.patientId}`);
+        await redis.del(`accessLogs:admin:${request.params.patientId}`)
         return editPatientProfile(request, reply);
     });
 
