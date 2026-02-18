@@ -10,20 +10,6 @@ const dataAccessLogSchema = new mongoose.Schema({
         required: true
     },
 
-    patient_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User", // foreign key reference to User model
-        required: true,
-        index: true
-    },
-
-    allowed_user_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User", // foreign key reference to User model
-        required: true,
-        index: true
-    },
-
     accessed_by: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User", // foreign key reference to User model
@@ -31,33 +17,20 @@ const dataAccessLogSchema = new mongoose.Schema({
         index: true
     },
 
-    access_type: {
+    user_agent: { 
         type: String,
-        enum: ["view", "edit", "download", "print", "share"],
+        required: true
+    },
+
+    accessed_url: {
+        type: String,
+        required: true
+    },
+
+    access_method: {
+        type: String,
+        enum: ["GET", "POST", "PUT", "DELETE", "PATCH"],
         required: true,
-        index: true
-    },
-
-    // data_type: {
-    //     type: String,
-    //     maxlength: 100,
-    //     required: true,
-    //     index: true
-    // },
-
-    // record_id: {
-    //     type: mongoose.Schema.Types.ObjectId,
-    //     required: true
-    // },
-
-    access_reason: {
-        type: String,
-        default: null
-    },
-
-    access_timestamp: {
-        type: Date,
-        default: Date.now,
         index: true
     },
 
@@ -67,13 +40,44 @@ const dataAccessLogSchema = new mongoose.Schema({
         required: true
     },
 
-    session_id: {
-        type: String,
-        maxlength: 100,
-        required: true
-    }
+    // session_id: {
+    //     type: String,
+    //     maxlength: 100,
+    //     required: true
+    // },
 
-}, { timestamps: false }); // explicit access_timestamp field
+    // data_type: {
+    //     type: String,
+    //     maxlength: 100,
+    //     required: true,
+    //     index: true
+    // },
+
+    // patient_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     ref: "User", // foreign key reference to User model
+    //     required: true,
+    //     index: true
+    // },
+
+    // allowed_user_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     ref: "User", // foreign key reference to User model
+    //     required: true,
+    //     index: true
+    // },
+
+    // record_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     required: true
+    // },
+
+    // access_reason: {
+    //     type: String,
+    //     default: null
+    // },
+
+}, { timestamps: true }); // explicit access_timestamp field
 
 
 const DataAccessLog = mongoose.model("DataAccessLog", dataAccessLogSchema);

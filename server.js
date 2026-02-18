@@ -1,8 +1,6 @@
 // server.js
 import 'dotenv/config';
-import config from './src/utils/config.js';
 import Fastify from "fastify";
-import bcryptPlugin from './src/plugins/bcrypt.js';
 import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
@@ -10,12 +8,13 @@ import jwt from "jsonwebtoken"
 import helmet from "@fastify/helmet"
 import { RateLimiterRedis } from "rate-limiter-flexible"; 
 import Redis from "ioredis";
-import fastifySession from "@fastify/session"
-import RedisStore from "@mgcrea/fastify-session-redis-store";
 
 import connectToDB from "./src/database/db.js";
+import config from './src/utils/config.js';
+import bcryptPlugin from './src/plugins/bcrypt.js';
 
 import User from "./src/models/users/user.model.js";
+import DataAccessLog from "./src/models/auditAndCompliance/dataAccessLogs.model.js"
 
 import authRoutes from './src/routes/users/user.route.js';
 import organizationRoutes from './src/routes/organizations/organization.route.js';
@@ -49,17 +48,6 @@ await app.register(bcryptPlugin);
 await app.register(helmet, { contentSecurityPolicy: false });
 await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
 await app.register(fastifyCookie, { secret: process.env.JWT_SECRET, hook: "onRequest" });
-// after registering fastifyCookie
-await app.register(fastifySession, {
-  secret: process.env.SESSION_SECRET, 
-  cookie: {
-    secure: process.env.NODE_ENV === "production",
-    httpOnly: true,
-    sameSite: false,
-    maxAge: 1000 * 60 * 60, // 1 hour,
-  }, 
-  store: new RedisStore({ client: redisClient })
-});
 
 // Rate Limiter setup 
 const rateLimiter = new RateLimiterRedis({
@@ -140,6 +128,30 @@ app.addHook("onRequest", async (request, reply) => {
     });
   }
 });
+
+// Data Access Logs
+app.addHook("onResponse", async (request, reply) => {
+  try {
+    const userId = request.user ? request.user._id : null;
+    const userAgent = request.headers['user-agent'] || "Unknown";
+
+    await DataAccessLog.create({
+      accessed_by: userId,
+      user_agent: userAgent,
+      accessed_url: request.url,
+      access_method: request.method,
+      access_timestamp: new Date(),
+      ip_address: request.ip
+    });
+
+    app.log.info({ statusCode: reply.statusCode, url: request.url }, "Access log saved");
+  } catch (err) {
+    app.log.error("Failed to save access log", err);
+  }
+});
+
+
+
 
 // server port
 const port = config.PORT || 3000;
