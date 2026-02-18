@@ -104,7 +104,7 @@ app.register(pharmacistProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(socialWorkerProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(adminProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(appointmentRoutes, { prefix: "/api/v1", redis: redisClient })
-app.register(dataAccessLogRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(dataAccessLogRoutes, { prefix: "/api/v1" })
 app.register(consentRecordsRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Add request/response logging hooks
