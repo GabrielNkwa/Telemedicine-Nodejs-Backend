@@ -35,7 +35,7 @@ export async function getPatientConsents(request, reply) {
     const { patientId } = request.params;
     const userId = request.user._id;
 
-    if (patientId !== userId) {
+    if (patientId !== userId.toString()) {
         return reply.code(403).send({ message: "Forbidden" });
     }
 
@@ -49,6 +49,10 @@ export async function getPatientConsents(request, reply) {
 // Revoke a consent
 export async function revokeConsent(request, reply) {
   try {
+    if (!request.user) {
+      return reply.code(401).send({ message: "Unauthorized" });
+    }
+
     const { consentId } = request.params;
     const consent = await ConsentRecord.findOne({ consent_id: consentId });
 
@@ -57,11 +61,24 @@ export async function revokeConsent(request, reply) {
     }
 
     if (consent.patient_id.toString() !== request.user._id.toString()) {
-        return reply.code(403).send({ message: "Forbidden" });
+      return reply.code(403).send({ message: "Forbidden" });
     }
+
+    const oldGranted = consent.granted;
 
     consent.granted = false;
     consent.revoked_at = new Date();
+
+    // Save history entry
+    consent.history.push({
+      updated_by: request.user._id,
+      updated_at: new Date(),
+      changes: {
+        granted: { old: oldGranted, new: false },
+        revoked_at: { old: null, new: consent.revoked_at }
+      }
+    });
+
     await consent.save();
 
     return reply.code(200).send(consent);
@@ -70,42 +87,57 @@ export async function revokeConsent(request, reply) {
   }
 }
 
+
 // Update consent (e.g., new version or text)
 export async function updateConsent(request, reply) {
-    try {
-        const { consentId } = request.params;
-
-        // Only allow specific fields to be updated
-        const allowedFields = ["consent_text", "consent_version", "granted", "expires_at"];
-        const updates = {};
-
-        for (const field of allowedFields) {
-            if (request.body[field] !== undefined) {
-                updates[field] = request.body[field];
-            }
-        }
-
-        // Always update the timestamp
-        updates.updated_at = new Date();
-
-        const consent = await ConsentRecord.findOneAndUpdate(
-            { consent_id: consentId },
-                updates,
-            { new: true }
-        );
-
-        if (!consent) {
-            return reply.code(404).send({ message: "Consent not found" });
-        }
-
-        // Ensure user can only update their own consent
-        if (consent.patient_id.toString() !== request.user._id.toString()) {
-            return reply.code(403).send({ message: "Forbidden" });
-        }
-
-        return reply.code(200).send(consent);
-    } catch (error) {
-        return reply.code(500).send({ message: "Server error", error: error.message });
+  try {
+    if (!request.user) {
+      return reply.code(401).send({ message: "Unauthorized" });
     }
+
+    const { consentId } = request.params;
+    const existing = await ConsentRecord.findOne({ consent_id: consentId });
+
+    if (!existing) {
+      return reply.code(404).send({ message: "Consent not found" });
+    }
+
+    if (existing.patient_id.toString() !== request.user._id.toString()) {
+      return reply.code(403).send({ message: "Forbidden" });
+    }
+
+    const allowedFields = ["consent_text", "consent_version", "granted", "expires_at"];
+    const updates = {};
+    const changes = {};
+
+    for (const field of allowedFields) {
+      if (request.body[field] !== undefined) {
+        updates[field] = request.body[field];
+        changes[field] = {
+          old: existing[field],
+          new: request.body[field]
+        };
+      }
+    }
+
+    updates.updated_at = new Date();
+
+    // Apply updates
+    Object.assign(existing, updates);
+
+    // Push history entry
+    existing.history.push({
+      updated_by: request.user._id,
+      updated_at: new Date(),
+      changes
+    });
+
+    await existing.save();
+
+    return reply.code(200).send(existing);
+  } catch (error) {
+    return reply.code(500).send({ message: "Server error", error: error.message });
+  }
 }
+
 

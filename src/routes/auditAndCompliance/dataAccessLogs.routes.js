@@ -11,7 +11,7 @@ async function dataAccessLogRoutes(fastify, options) {
         preHandler: [fastify.authenticate, checkAdminRole],
     }, getDataAccessLogs);
 
-    fastify.get("/data-access-logs/all/user", {
+    fastify.get("/data-access-logs/user/:user_id", {
         preHandler: [fastify.authenticate, checkAdminRole],
     }, getDataAccessLogsByUserId);
 

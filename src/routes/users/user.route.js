@@ -111,9 +111,6 @@ export default async function userRoutes(fastify, option) {
     return profiles;
   })
 
-
-
-
   fastify.get("/get-profile/:user_id", { preHandler: fastify.authenticate }, async (request, reply) => {
     const cacheKey = `userProfile:${request.params.user_id}`;
     // Try cache first

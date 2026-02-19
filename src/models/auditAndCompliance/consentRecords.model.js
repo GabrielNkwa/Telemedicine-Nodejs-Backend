@@ -29,6 +29,12 @@ const consentRecordSchema = new mongoose.Schema({
         required: true
     },
 
+    consent_purpose: {
+        type: String,
+        maxlength: 50,
+        required: true
+    },
+
     consent_version: {
         type: String,
         maxlength: 50,
@@ -73,6 +79,12 @@ const consentRecordSchema = new mongoose.Schema({
         maxlength: 45,
         required: true
     },
+
+    history: [{
+        updated_by: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        updated_at: { type: Date, default: Date.now },
+        changes: { type: Object }
+    }],
 
     created_at: {
         type: Date,
