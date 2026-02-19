@@ -7,6 +7,10 @@ export const assignRole = async (request, reply) => {
 
     if (!role_type) return reply.code(400).send({ error: 'role_type is required' });
 
+    if (role_type === "admin") {
+      return reply.code(401).send({error: "Unauthorized"})
+    }
+
     const existingRole = await UserRole.findOne({ user_id: userId, role_type });
     if (existingRole)
       return reply.code(409).send({ error: 'Role already assigned or pending' });

@@ -1,0 +1,96 @@
+import {
+  createPrescriptionItem,
+  getPrescriptionItems,
+  getPrescriptionItemById,
+  updatePrescriptionItem,
+  deletePrescriptionItem,
+  dispensePrescriptionItem
+} from "../../controllers/presAndMeds/presItem.controller.js";
+
+import checkUserProfile from "../../middleware/userProfile.middleware.js";
+import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
+
+export default async function prescriptionItemRoutes(fastify, option) {
+    const redis = option.redis;
+
+    fastify.post("/prescriptions/:prescription_id/items/create", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+    }, async (request, reply) => {
+        await redis.del(`prescription:${request.params.prescription_id}:items`);
+        return createPrescriptionItem(request, reply);
+    });
+
+    fastify.get("/prescriptions/:prescription_id/items", {
+        preHandler: [fastify.authenticate, dataAccessLogger]
+    }, async (request, reply) => {
+        const cacheKey = `prescription:${request.params.prescription_id}:items`;
+
+        const cachedItems = await redis.get(cacheKey);
+        if (cachedItems) {
+            console.log("============================ CACHED PRESCRIPTION ITEMS ==============================");
+            console.log(JSON.parse(cachedItems));
+            return reply.code(200).send(JSON.parse(cachedItems));
+        }
+
+        const items = await getPrescriptionItems(request, reply);
+        await redis.set(cacheKey, JSON.stringify(items), "EX", 3600);
+        console.log("============================ DB PRESCRIPTION ITEMS ==============================");
+        console.log(items);
+        return items;
+    });
+
+    fastify.get("/prescriptions/items/:id", {
+        preHandler: [fastify.authenticate, dataAccessLogger]
+    }, async (request, reply) => {
+        const cacheKey = `prescriptionItem:${request.params.id}`;
+
+        const cachedItem = await redis.get(cacheKey);
+        if (cachedItem) {
+            console.log("============================ CACHED PRESCRIPTION ITEM ==============================");
+            console.log(JSON.parse(cachedItem));
+            return reply.code(200).send(JSON.parse(cachedItem));
+        }
+
+        const item = await getPrescriptionItemById(request, reply);
+        if (!item) return;
+
+        await redis.set(cacheKey, JSON.stringify(item), "EX", 3600);
+        console.log("============================ DB PRESCRIPTION ITEM ==============================");
+        console.log(item);
+        return item;
+    });
+
+    fastify.put("/prescriptions/items/:id/update", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+    }, async (request, reply) => {
+        const result = await updatePrescriptionItem(request, reply);
+        if (reply.statusCode === 200) {
+            await redis.del(`prescriptionItem:${request.params.id}`);
+            await redis.del(`prescription:${result.prescription_id}:items`);
+        }
+        return result;
+    });
+
+    fastify.delete("/prescriptions/items/:id/delete", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+    }, async (request, reply) => {
+        const result = await deletePrescriptionItem(request, reply);
+        if (reply.statusCode === 204) {
+            await redis.del(`prescriptionItem:${request.params.id}`);
+        }
+        return result;
+    });
+
+    // Pharmacist dispensing route
+    fastify.put("/prescriptions/items/:id/dispense", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+    }, async (request, reply) => {
+        const result = await dispensePrescriptionItem(request, reply);
+        if (reply.statusCode === 200) {
+            await redis.del(`prescriptionItem:${request.params.id}`);
+            await redis.del(`prescription:${result.prescription_id}:items`);
+        }
+        return result;
+    });
+}

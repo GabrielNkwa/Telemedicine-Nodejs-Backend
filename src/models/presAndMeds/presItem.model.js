@@ -103,11 +103,6 @@ const prescriptionItemSchema = new mongoose.Schema({
 
 }, { timestamps: false }); // explicit created_at field
 
-// Indexes
-prescriptionItemSchema.index({ prescription_id: 1 });
-prescriptionItemSchema.index({ medication_id: 1 });
-prescriptionItemSchema.index({ is_dispensed: 1 });
-
 const PrescriptionItem = mongoose.model("PrescriptionItem", prescriptionItemSchema);
 
 export default PrescriptionItem;

@@ -10,6 +10,13 @@ const medicationInventorySchema = new mongoose.Schema({
         required: true
     },
 
+    created_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User", // foreign key reference to User model
+        required: true,
+        index: true
+    },
+
     organization_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Organization", // foreign key reference to Organization model
@@ -102,15 +109,6 @@ medicationInventorySchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
-
-// Indexes
-medicationInventorySchema.index({ organization_id: 1 });
-medicationInventorySchema.index({ medication_id: 1 });
-medicationInventorySchema.index({ status: 1 });
-medicationInventorySchema.index({ expiry_date: 1 });
-
-// Composite index
-medicationInventorySchema.index({ organization_id: 1, medication_id: 1 });
 
 const MedicationInventory = mongoose.model("MedicationInventory", medicationInventorySchema);
 

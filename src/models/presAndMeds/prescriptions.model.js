@@ -120,15 +120,6 @@ prescriptionSchema.pre("save", function(next) {
     next();
 });
 
-// Indexes
-prescriptionSchema.index({ prescription_number: 1 }, { unique: true });
-prescriptionSchema.index({ consultation_id: 1 });
-prescriptionSchema.index({ patient_id: 1 });
-prescriptionSchema.index({ prescriber_id: 1 });
-prescriptionSchema.index({ pharmacy_id: 1 });
-prescriptionSchema.index({ status: 1 });
-prescriptionSchema.index({ expires_at: 1 });
-
 const Prescription = mongoose.model("Prescription", prescriptionSchema);
 
 export default Prescription;

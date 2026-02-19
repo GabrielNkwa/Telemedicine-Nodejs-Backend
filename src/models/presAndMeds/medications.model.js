@@ -10,6 +10,13 @@ const medicationSchema = new mongoose.Schema({
         required: true
     },
 
+    created_by: { 
+        type: mongoose.Schema.Types.ObjectId, 
+        ref: "User", 
+        required: true, 
+        index: true 
+    },
+
     medication_name: {
         type: String,
         maxlength: 255,
@@ -117,15 +124,6 @@ medicationSchema.pre("save", function(next) {
     this.updated_at = Date.now();
     next();
 });
-
-// Indexes
-medicationSchema.index({ medication_name: 1 });
-medicationSchema.index({ generic_name: 1 });
-medicationSchema.index({ drug_class: 1 });
-medicationSchema.index({ is_active: 1 });
-
-// Full-text index on medication_name and generic_name
-medicationSchema.index({ medication_name: "text", generic_name: "text" });
 
 const Medication = mongoose.model("Medication", medicationSchema);
 
