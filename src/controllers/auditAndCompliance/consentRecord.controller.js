@@ -35,12 +35,12 @@ export async function getPatientConsents(request, reply) {
     const { userId } = request.params;
     const user_id = request.user._id;
 
-    if (userId !== userId.toString()) {
+    if (String(userId) !== String(user_id)) {
         return reply.code(403).send({ message: "Forbidden" });
     }
 
     const consents = await ConsentRecord.find({ user_id: userId }).lean();
-    return consents;
+    return reply.code(200).send(consents);
   } catch (error) {
     return reply.code(500).send({ message: "Server error", error: error.message });
   }

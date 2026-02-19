@@ -1,4 +1,5 @@
 import Organization from "../models/organizations/organization.model.js";
+import OrganizationMember from "../models/organizations/orgMember.model.js"
 
 // Middleware to check if user has an organization
 export async function checkOrganization(request, reply) {
@@ -31,3 +32,32 @@ export async function checkOrganization(request, reply) {
     reply.code(500).send({ error: "Server error while checking organization" });
   }
 }
+
+export default async function checkOrgMembership(request, reply) {
+  try {
+    const userId = request.user?._id;
+    const orgId = request.params.organization_id;
+
+    if (!userId || !orgId) {
+      return reply.code(400).send({ error: "Missing user or organization ID" });
+    }
+
+    const membership = await OrganizationMember.findOne({
+      user_id: userId,
+      organization_id: orgId,
+      status: "active"
+    });
+
+    if (!membership) {
+      return reply.code(403).send({ error: "User is not an active member of this organization" });
+    }
+
+    // Attach membership info to request for downstream use
+    request.membership = membership;
+  } catch (err) {
+    request.log.error(err, "Error checking organization membership");
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
+
+

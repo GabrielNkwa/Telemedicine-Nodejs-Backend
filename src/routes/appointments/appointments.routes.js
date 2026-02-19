@@ -85,7 +85,7 @@ export default async function appointmentRoutes(fastify, option) {
     );
 
     fastify.delete("/appointments/:id/delete", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ]
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]
         },
         async (request, reply) => {
             await redis.del(`appointments:all:${request.user._id}`);

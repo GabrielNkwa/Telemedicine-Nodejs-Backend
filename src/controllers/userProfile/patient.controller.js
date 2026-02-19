@@ -78,7 +78,7 @@ export async function updatePatientProfile(request, reply) {
         const updatedProfile = await PatientProfile.findOneAndUpdate(
             {user_id}, 
             updates, 
-            { new: trueuser_id });
+            { new: true, runValidators: true });
 
         if (!updatedProfile) {
         return reply.code(404).send({ error: "Patient profile not found" });

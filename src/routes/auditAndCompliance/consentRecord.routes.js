@@ -42,7 +42,7 @@ export default async function consentRecordsRoutes(fastify, options) {
       params: {
         type: "object",
         properties: {
-          patientId: { type: "string" }
+          userId: { type: "string" }
         }
       }
     }
@@ -50,10 +50,14 @@ export default async function consentRecordsRoutes(fastify, options) {
     const cacheKey = `consents:user:${request.params.userId}`;
     const cached = await redis.get(cacheKey);
     if (cached) {
+      console.log("============ cached consents =============")
+      console.log(cached)
       return reply.code(200).send(JSON.parse(cached));
     }
     const consents = await getPatientConsents(request, reply);
     if (consents) {
+      console.log("========= db consents ==========")
+      console.log(consents)
       await redis.set(cacheKey, JSON.stringify(consents), "EX", 3600);
     }
     return consents;

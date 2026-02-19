@@ -139,7 +139,7 @@ export default async function organizationRoutes(fastify, option) {
             ] 
         }, 
         async (request, reply) => {
-            const org = Organization.findOne({ organization_id: request.params.id }, "created_by");
+            const org = await Organization.findOne({ organization_id: request.params.id }, "created_by");
             if (org?.created_by) {
                 await redis.del(`user:${org.created_by}:organizations`);
             }

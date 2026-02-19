@@ -26,7 +26,7 @@ async function nurseProfileRoutes(fastify, option) {
             const cacheKey = `nurseProfile:all`;
 
             // try cache first
-            const cacheNursesProfile = redis.get(cacheKey);
+            const cacheNursesProfile = await redis.get(cacheKey);
             if (cacheNursesProfile) {
                 console.log("============================ CACHED Nurses PROFILES ==============================");
                 console.log(JSON.parse(cacheNursesProfile));

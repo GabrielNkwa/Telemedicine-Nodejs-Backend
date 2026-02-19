@@ -8,6 +8,7 @@ import {
 import { checkOrganization } from "../../middleware/checkOrg.middleware.js";
 import {getOrgCheck} from "../../middleware/getOrganization.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+import checkOrgMembership from "../../middleware/checkOrg.middleware.js"
 
 export default async function organizationDepartmentRoutes(fastify, option) {
     const redis = option.redis;
@@ -102,7 +103,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
     );
 
     fastify.get("/departments/:organization_id/:id", {
-        preHandler: [fastify.authenticate, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkOrgMembership, dataAccessLogger]
         }, 
         async (request, reply) => {
             const cacheKey = `department:${request.params.organization_id}:${request.params.id}`;

@@ -12,7 +12,9 @@ export default async function dataAccessLogger(request, reply) {
       user_agent: userAgent,
       accessed_url: request.url,
       access_method: request.method,
-      ip_address: request.ip
+      ip_address: request.ip,
+      success: reply.statusCode < 400, // mark success/failure
+      failure_reason: reply.statusCode >= 400 ? reply.statusMessage : null
     });
 
     request.log.info(

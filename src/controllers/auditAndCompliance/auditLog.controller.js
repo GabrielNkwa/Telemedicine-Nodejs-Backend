@@ -20,6 +20,15 @@ export async function getAuditLogs(request, reply) {
         if (method) {
             query.access_method = method.toUpperCase();
         }
+
+        if (startDate && isNaN(new Date(startDate).getTime())) {
+          return reply.code(400).send({ message: "Invalid startDate format" });
+        }
+
+        if (endDate && isNaN(new Date(endDate).getTime())) {
+          return reply.code(400).send({ message: "Invalid endDate format" });
+        }
+
         if (startDate || endDate) {
             query.createdAt = {};
             if (startDate) query.createdAt.$gte = new Date(startDate);
@@ -50,12 +59,8 @@ export async function getAuditLogs(request, reply) {
             .skip(skip)
             .limit(limitPerPage);
 
-        if (!logs || logs.length === 0) {
-            return reply.code(404).send({ message: "Data Access Logs not found" });
-        }
-
         return {
-            data: logs,
+            data: logs ?? [],
             pagination: {
                 page: currentPage,
                 limit: limitPerPage,
@@ -82,6 +87,15 @@ export async function getAuditByUserId(request, reply) {
         if (method) {
             query.access_method = method.toUpperCase();
         }
+
+        if (startDate && isNaN(new Date(startDate).getTime())) {
+          return reply.code(400).send({ message: "Invalid startDate format" });
+        }
+        
+        if (endDate && isNaN(new Date(endDate).getTime())) {
+          return reply.code(400).send({ message: "Invalid endDate format" });
+        }
+
         if (startDate || endDate) {
             query.createdAt = {};
             if (startDate) query.createdAt.$gte = new Date(startDate);
@@ -112,12 +126,8 @@ export async function getAuditByUserId(request, reply) {
             .skip(skip)
             .limit(limitPerPage);
 
-        if (!logs || logs.length === 0) {
-            return reply.code(404).send({ message: "Data Access Logs not found" });
-        }
-
         return {
-            data: logs,
+            data: logs ?? [],
             pagination: {
                 page: currentPage,
                 limit: limitPerPage,

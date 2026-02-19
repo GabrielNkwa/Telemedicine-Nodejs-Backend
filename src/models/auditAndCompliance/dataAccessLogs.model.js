@@ -40,6 +40,16 @@ const dataAccessLogSchema = new mongoose.Schema({
         required: true
     },
 
+    success: {
+        type: Boolean,
+        default: true
+    },
+
+    failure_reason: {
+        type: String,
+        default: null
+    }
+
     // session_id: {
     //     type: String,
     //     maxlength: 100,
