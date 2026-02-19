@@ -4,14 +4,15 @@ import * as userProfileController from "../../controllers/user/userProfile.contr
 import * as userRoleController from "../../controllers/user/userRole.controller.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 export default async function userRoutes(fastify, option) {
 
   const redis = option.redis;
 
-  // fastify.get("/users", authController.getUsers)
+  // fastify.get("/users", {preHandler: dataAccessLogger}, authController.getUsers)
 
-  fastify.get("/get-user", { preHandler: fastify.authenticate }, async (request, reply) => {
+  fastify.get("/get-user", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
     const cacheKey = `user:${request.user._id}`;
 
     // Try cache first
@@ -36,21 +37,21 @@ export default async function userRoutes(fastify, option) {
   fastify.post("/register", authController.register);
   fastify.post("/login", authController.login);
   fastify.post("/logout", { preHandler: fastify.authenticate }, authController.logoutUser);
-  fastify.post("/change-password", { preHandler: fastify.authenticate }, authController.changePassword);
-  fastify.post("/forgot-password", authController.forgotPassword); 
-  fastify.post("/reset-password", authController.resetPassword);
+  fastify.post("/change-password", { preHandler: [fastify.authenticate, dataAccessLogger] }, authController.changePassword);
+  fastify.post("/forgot-password", {preHandler: [dataAccessLogger]}, authController.forgotPassword); 
+  fastify.post("/reset-password", {preHandler: [dataAccessLogger]}, authController.resetPassword);
 
   // User Role Routes
-  fastify.post("/create-role", { preHandler: [fastify.authenticate, checkUserProfile] }, userRoleController.assignRole);
+  fastify.post("/create-role", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, userRoleController.assignRole);
   
-  fastify.put("/update-role/:role_id", { preHandler: [fastify.authenticate, checkUserProfile] }, async (request, reply) => {
+  fastify.put("/update-role/:role_id", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, async (request, reply) => {
     const result = await userRoleController.updateRole(request, reply);
     // Invalidate cache
     await redis.del(`userRoles:${request.user._id}`);
     return result;
   });
   
-  fastify.get("/get-user-role", { preHandler: [fastify.authenticate, checkUserProfile] }, async (request, reply) => { 
+  fastify.get("/get-user-role", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, async (request, reply) => { 
     const cacheKey = `userRoles:${request.user._id}`; 
     // Try cache first 
     const cachedRoles = await redis.get(cacheKey); 
@@ -68,7 +69,7 @@ export default async function userRoutes(fastify, option) {
     return reply.code(200).send(roles);
   });
 
-  fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole] }, async (request, reply) => {
+  fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger] }, async (request, reply) => {
     const result = await userRoleController.approveRole(request, reply);
     // Invalidate cache
     if (result?.role?.user_id) {
@@ -78,7 +79,7 @@ export default async function userRoutes(fastify, option) {
   });
 
   // User Profile Routes
-  fastify.get("/get-profile/all", { preHandler: fastify.authenticate }, async (request, reply) => {
+  fastify.get("/get-profile/all", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
    
     const queryKeys = Object.keys(request.query || {});
     const isSearch = queryKeys.includes("search");
@@ -111,7 +112,7 @@ export default async function userRoutes(fastify, option) {
     return profiles;
   })
 
-  fastify.get("/get-profile/:user_id", { preHandler: fastify.authenticate }, async (request, reply) => {
+  fastify.get("/get-profile/:user_id", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
     const cacheKey = `userProfile:${request.params.user_id}`;
     // Try cache first
     const cachedProfile = await redis.get(cacheKey);
@@ -129,7 +130,7 @@ export default async function userRoutes(fastify, option) {
     return profile;
   });
 
-  fastify.put("/create-profile", { preHandler: fastify.authenticate },
+  fastify.put("/create-profile", { preHandler: [fastify.authenticate, dataAccessLogger] },
     async (request, reply) => {
       await parseImageUpload(request)
       await redis.del(`userProfile:all`)
@@ -146,7 +147,7 @@ export default async function userRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/update-profile", { preHandler: fastify.authenticate }, async (request, reply) => {
+  fastify.put("/update-profile", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
     await parseImageUpload(request);
     const result = await userProfileController.updateProfile(request, reply);
     // Invalidate cache after update

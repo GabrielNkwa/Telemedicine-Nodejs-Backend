@@ -7,6 +7,7 @@ import {
 } from "../../controllers/organization/orgDepartment.controller.js";
 import { checkOrganization } from "../../middleware/checkOrg.middleware.js";
 import {getOrgCheck} from "../../middleware/getOrganization.middleware.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 export default async function organizationDepartmentRoutes(fastify, option) {
     const redis = option.redis;
@@ -67,7 +68,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
 
     // Routes with validation
     fastify.post("/departments/create", { 
-        preHandler: [fastify.authenticate, checkOrganization],
+        preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
         schema: createDepartmentSchema  
         }, 
         async (request, reply) => {
@@ -77,7 +78,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
     );
 
     fastify.get("/departments/org/:organization_id", {
-            preHandler: [fastify.authenticate, getOrgCheck]
+            preHandler: [fastify.authenticate, getOrgCheck, dataAccessLogger]
         }, 
         async (request, reply) => {
             const cacheKey = `departments:${request.params.organization_id}`;
@@ -101,7 +102,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
     );
 
     fastify.get("/departments/:organization_id/:id", {
-        preHandler: [fastify.authenticate]
+        preHandler: [fastify.authenticate, dataAccessLogger]
         }, 
         async (request, reply) => {
             const cacheKey = `department:${request.params.organization_id}:${request.params.id}`;
@@ -126,7 +127,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
     );
 
     fastify.put("/departments/:id/update", { 
-        preHandler: [fastify.authenticate, checkOrganization],
+        preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
         schema: updateDepartmentSchema 
         }, 
         async (request, reply) => {

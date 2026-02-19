@@ -8,12 +8,12 @@ import {
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import {checkSocialWorkerRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js"
 import checkAdminRole from "../../middleware/isAdmin.middleware.js"
-
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 async function socialWorkerProfileRoutes(fastify, option) {
   const redis = option.redis;
 
-  fastify.post("/social-worker-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkSocialWorkerRole ] }, 
+  fastify.post("/social-worker-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkSocialWorkerRole, dataAccessLogger ] }, 
     async (request, reply) => {
       await redis.del(`socialWorker:${request.user._id}:Profile`);
       await redis.del(`socialWorkerProfile:all`)
@@ -21,7 +21,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
     }
   );
 
-  fastify.get("/social-worker-profiles/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ] }, 
+  fastify.get("/social-worker-profiles/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] }, 
     async (request, reply) => {
       const cacheKey = `socialWorkerProfile:all`
 
@@ -45,7 +45,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
     }
   )
 
-  fastify.get("/social-worker-profiles/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ] }, 
+  fastify.get("/social-worker-profiles/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] }, 
     async (request, reply) => {
       const cacheKey = `socialWorker:${request.params.userId}:Profile`;
 
@@ -69,7 +69,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/social-worker-profiles/:user_id", { preHandler: [fastify.authenticate, checkUserProfile, checkSocialWorkerRole ] }, 
+  fastify.put("/social-worker-profiles/:user_id", { preHandler: [fastify.authenticate, checkUserProfile, checkSocialWorkerRole, dataAccessLogger ] }, 
     async (request, reply) => {
       await redis.del(`socialWorker:${request.params.user_id}:Profile`)
       await redis.del(`socialWorkerProfile:all`)
@@ -77,7 +77,7 @@ async function socialWorkerProfileRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/social-worker-profiles/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole] }, 
+  fastify.put("/social-worker-profiles/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger] }, 
     async (request, reply) => {
         await redis.del(`socialWorker:${request.params.user_id}:Profile`)
         await redis.del(`socialWorkerProfile:all`)

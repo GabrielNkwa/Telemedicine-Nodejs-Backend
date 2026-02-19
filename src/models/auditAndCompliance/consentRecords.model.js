@@ -10,7 +10,7 @@ const consentRecordSchema = new mongoose.Schema({
         required: true
     },
 
-    patient_id: {
+    user_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User", // foreign key reference to User model
         required: true,

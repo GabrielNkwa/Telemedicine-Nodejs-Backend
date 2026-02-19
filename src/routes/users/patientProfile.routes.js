@@ -5,18 +5,19 @@ import {
 } from "../../controllers/userProfile/patient.controller.js";
 import {checkPatientRole} from "../../middleware/roleStatus.middleware.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 async function patientProfileRoutes(fastify, option) {
   const redis = option.redis;
 
-  fastify.post("/patient-profile/create", {preHandler: [fastify.authenticate, checkUserProfile, checkPatientRole ]}, 
+  fastify.post("/patient-profile/create", {preHandler: [fastify.authenticate, checkUserProfile, checkPatientRole, dataAccessLogger ]}, 
     async (request, reply) => {
       await redis.del(`patientProfile:${request.user._id}`)
       return createPatientProfile(request, reply);
     }
   );
 
-  fastify.get("/patient-profile/:userId", {preHandler: [fastify.authenticate, checkUserProfile, checkPatientRole ]}, 
+  fastify.get("/patient-profile/:userId", {preHandler: [fastify.authenticate, checkUserProfile, checkPatientRole, dataAccessLogger ]}, 
     async (request, reply) => {
       const cacheKey = `patientProfile:${request.params.userId}`
 
@@ -39,7 +40,7 @@ async function patientProfileRoutes(fastify, option) {
       return patientProfile;
     }
   );
-  fastify.put("/patient-profile/:user_id", {preHandler: [fastify.authenticate, checkUserProfile, checkPatientRole ]}, 
+  fastify.put("/patient-profile/:user_id", {preHandler: [fastify.authenticate, checkUserProfile, checkPatientRole, dataAccessLogger ]}, 
     async (request, reply) => {
       await redis.del(`patientProfile:${request.params.user_id}`)
       return updatePatientProfile(request, reply);

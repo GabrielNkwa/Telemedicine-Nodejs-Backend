@@ -14,7 +14,7 @@ import config from './src/utils/config.js';
 import bcryptPlugin from './src/plugins/bcrypt.js';
 
 import User from "./src/models/users/user.model.js";
-import DataAccessLog from "./src/models/auditAndCompliance/dataAccessLogs.model.js"
+import AuditLog from './src/models/auditAndCompliance/auditLogs.model.js';
 
 import authRoutes from './src/routes/users/user.route.js';
 import organizationRoutes from './src/routes/organizations/organization.route.js';
@@ -32,6 +32,7 @@ import adminProfileRoutes from "./src/routes/users/adminProfile.routes.js"
 import appointmentRoutes from './src/routes/appointments/appointments.routes.js';
 import dataAccessLogRoutes from './src/routes/auditAndCompliance/dataAccessLogs.routes.js';
 import consentRecordsRoutes from './src/routes/auditAndCompliance/consentRecord.routes.js'
+import auditLogRoutes from './src/routes/auditAndCompliance/auditLogs.routes.js'
 
 // import { initRealtimecomm } from './src/services'
 
@@ -106,6 +107,7 @@ app.register(adminProfileRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(appointmentRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(dataAccessLogRoutes, { prefix: "/api/v1" })
 app.register(consentRecordsRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(auditLogRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Add request/response logging hooks
 app.addHook("onRequest", async (request, reply) => {
@@ -129,29 +131,27 @@ app.addHook("onRequest", async (request, reply) => {
   }
 });
 
-// Data Access Logs
+// Audit Log
 app.addHook("onResponse", async (request, reply) => {
   try {
     const userId = request.user ? request.user._id : null;
     const userAgent = request.headers['user-agent'] || "Unknown";
 
-    await DataAccessLog.create({
-      accessed_by: userId,
-      user_agent: userAgent,
-      accessed_url: request.url,
+    await AuditLog.create({
+      user_id: userId,
       access_method: request.method,
-      access_timestamp: new Date(),
-      ip_address: request.ip
+      accessed_url: request.url,
+      ip_address: request.ip,
+      user_agent: userAgent,
+      success: reply.statusCode < 400, // mark success/failure
+      failure_reason: reply.statusCode >= 400 ? reply.statusMessage : null
     });
 
-    app.log.info({ statusCode: reply.statusCode, url: request.url }, "Access log saved");
+    app.log.info({ statusCode: reply.statusCode, url: request.url }, "Audit log saved");
   } catch (err) {
-    app.log.error("Failed to save access log", err);
+    app.log.error("Failed to save audit log", err);
   }
 });
-
-
-
 
 // server port
 const port = config.PORT || 3000;

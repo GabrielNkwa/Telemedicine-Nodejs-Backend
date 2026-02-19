@@ -10,7 +10,7 @@ export async function createConsentRecord(request, reply) {
     const { consent_type, consent_text, consent_version, granted, expires_at, related_entity_id, related_entity_type } = request.body;
 
     const consent = new ConsentRecord({
-      patient_id: request.user._id,
+      user_id: request.user._id,
       consent_type,
       consent_text,
       consent_version,
@@ -32,14 +32,14 @@ export async function createConsentRecord(request, reply) {
 // Get all consents for a patient
 export async function getPatientConsents(request, reply) {
   try {
-    const { patientId } = request.params;
-    const userId = request.user._id;
+    const { userId } = request.params;
+    const user_id = request.user._id;
 
-    if (patientId !== userId.toString()) {
+    if (userId !== userId.toString()) {
         return reply.code(403).send({ message: "Forbidden" });
     }
 
-    const consents = await ConsentRecord.find({ patient_id: patientId }).lean();
+    const consents = await ConsentRecord.find({ user_id: userId }).lean();
     return consents;
   } catch (error) {
     return reply.code(500).send({ message: "Server error", error: error.message });
@@ -60,7 +60,7 @@ export async function revokeConsent(request, reply) {
       return reply.code(404).send({ message: "Consent not found" });
     }
 
-    if (consent.patient_id.toString() !== request.user._id.toString()) {
+    if (consent.user_id.toString() !== request.user._id.toString()) {
       return reply.code(403).send({ message: "Forbidden" });
     }
 
@@ -102,7 +102,7 @@ export async function updateConsent(request, reply) {
       return reply.code(404).send({ message: "Consent not found" });
     }
 
-    if (existing.patient_id.toString() !== request.user._id.toString()) {
+    if (existing.user_id.toString() !== request.user._id.toString()) {
       return reply.code(403).send({ message: "Forbidden" });
     }
 

@@ -6,13 +6,15 @@ import {
   revokeConsent,
   updateConsent
 } from "../../controllers/auditAndCompliance/consentRecord.controller.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+
 
 export default async function consentRecordsRoutes(fastify, options) {
   const redis = options.redis;
 
   // Create consent
   fastify.post("/consents/create", {
-    preHandler: [fastify.authenticate, checkPatientRole],
+    preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: {
       body: {
         type: "object",
@@ -29,13 +31,13 @@ export default async function consentRecordsRoutes(fastify, options) {
       }
     }
   }, async (request, reply) => {
-    await redis.del(`consents:patient:${request.user._id}`);
+    await redis.del(`consents:user:${request.user._id}`);
     return createConsentRecord(request, reply);
   });
 
   // Get patient consents
-  fastify.get("/consents/patient/:patientId", {
-    preHandler: [fastify.authenticate, checkPatientRole],
+  fastify.get("/consents/user/:userId", {
+    preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: {
       params: {
         type: "object",
@@ -45,7 +47,7 @@ export default async function consentRecordsRoutes(fastify, options) {
       }
     }
   }, async (request, reply) => {
-    const cacheKey = `consents:patient:${request.params.patientId}`;
+    const cacheKey = `consents:user:${request.params.userId}`;
     const cached = await redis.get(cacheKey);
     if (cached) {
       return reply.code(200).send(JSON.parse(cached));
@@ -59,7 +61,7 @@ export default async function consentRecordsRoutes(fastify, options) {
 
   // Revoke consent
   fastify.patch("/consents/:consentId/revoke", {
-    preHandler: [fastify.authenticate, checkPatientRole],
+    preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: {
       params: {
         type: "object",
@@ -69,13 +71,13 @@ export default async function consentRecordsRoutes(fastify, options) {
       }
     }
   }, async (request, reply) => {
-    await redis.del(`consents:patient:${request.user._id}`);
+    await redis.del(`consents:user:${request.user._id}`);
     return revokeConsent(request, reply);
   });
 
   // Update consent
   fastify.put("/consents/:consentId/update", {
-    preHandler: [fastify.authenticate, checkPatientRole],
+    preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: {
       params: {
         type: "object",
@@ -85,7 +87,7 @@ export default async function consentRecordsRoutes(fastify, options) {
       }
     }
   }, async (request, reply) => {
-    await redis.del(`consents:patient:${request.user._id}`);
+    await redis.del(`consents:user:${request.user._id}`);
     return updateConsent(request, reply);
   });
 }

@@ -8,11 +8,12 @@ import {
 import checkAdminRole from "../../middleware/isAdmin.middleware.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import {checkNurseRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js"
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 async function nurseProfileRoutes(fastify, option) {
     const redis = option.redis;
 
-    fastify.post("/nurse-profile/create", {preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole ]}, 
+    fastify.post("/nurse-profile/create", {preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole, dataAccessLogger ]}, 
         async (request, reply) => {
             await redis.del(`nurseProfile:${request.user._id}`)
             await redis.del(`nurseProfile:all`)
@@ -20,7 +21,7 @@ async function nurseProfileRoutes(fastify, option) {
         }
     );
 
-    fastify.get("/nurse-profile/all", {preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ]}, 
+    fastify.get("/nurse-profile/all", {preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]}, 
         async (request, reply) => {
             const cacheKey = `nurseProfile:all`;
 
@@ -44,7 +45,7 @@ async function nurseProfileRoutes(fastify, option) {
         }
     )
 
-    fastify.get("/nurse-profile/:userId", {preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole ]}, 
+    fastify.get("/nurse-profile/:userId", {preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]}, 
         async (request, reply) => {
             const cacheKey = `nurseProfile:${request.params.userId}`;
 
@@ -68,7 +69,7 @@ async function nurseProfileRoutes(fastify, option) {
         }
     );
 
-    fastify.put("/nurse-profile/:user_id", {preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole ]}, 
+    fastify.put("/nurse-profile/:user_id", {preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole, dataAccessLogger ]}, 
         async (request, reply) => {
             await redis.del(`nurseProfile:${request.params.user_id}`)
             await redis.del(`nurseProfile:all`)
@@ -76,7 +77,7 @@ async function nurseProfileRoutes(fastify, option) {
         }
     );
 
-    fastify.put("/nurse-profile/:user_id/verify", {preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole ]}, 
+    fastify.put("/nurse-profile/:user_id/verify", {preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger ]}, 
         async (request, reply) => {
             await redis.del(`nurseProfile:${request.params.user_id}`);
             await redis.del(`nurseProfile:all`)

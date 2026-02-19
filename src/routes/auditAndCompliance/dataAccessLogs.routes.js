@@ -4,15 +4,16 @@ import {
     getDataAccessLogs,
     getDataAccessLogsByUserId
 } from "../../controllers/auditAndCompliance/dataAccessLogs.controller.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 async function dataAccessLogRoutes(fastify, options) {
 
     fastify.get("/data-access-logs/all", {
-        preHandler: [fastify.authenticate, checkAdminRole],
+        preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger],
     }, getDataAccessLogs);
 
     fastify.get("/data-access-logs/user/:user_id", {
-        preHandler: [fastify.authenticate, checkAdminRole],
+        preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger],
     }, getDataAccessLogsByUserId);
 
 }

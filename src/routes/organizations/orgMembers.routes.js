@@ -7,6 +7,7 @@ import {
 } from "../../controllers/organization/orgMember.controller.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import {checkActiveRole} from "../../middleware/roleStatus.middleware.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 export default async function organizationMemberRoutes(fastify, option) {
     const redis = option.redis;
@@ -37,7 +38,7 @@ export default async function organizationMemberRoutes(fastify, option) {
     };
 
     fastify.post("/organizations/:organization_id/members/create", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole],
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: createMemberSchema
     }, 
     async (request, reply) => {
@@ -51,7 +52,7 @@ export default async function organizationMemberRoutes(fastify, option) {
     });
 
     fastify.get("/organizations/:organization_id/members", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, 
     async (request, reply) => {
         const cacheKey = `org:${request.params.organization_id}:members`;
@@ -75,7 +76,7 @@ export default async function organizationMemberRoutes(fastify, option) {
     });
 
     fastify.get("/organizations/:organization_id/members/:id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, 
     async (request, reply) => {
         const cacheKey = `org:${request.params.organization_id}:member:${request.params.id}`
@@ -98,7 +99,7 @@ export default async function organizationMemberRoutes(fastify, option) {
     });
 
     fastify.put("/organizations/:organization_id/members/:id/update", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, 
     async (request, reply) => {
         // Invalidate Redis cache for this member and members list of this organization
@@ -108,7 +109,7 @@ export default async function organizationMemberRoutes(fastify, option) {
     });
 
     fastify.delete("/organizations/:organization_id/members/:id/delete", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, 
     async (request, reply) => {
         // Invalidate Redis cache for this member and members list of this organization

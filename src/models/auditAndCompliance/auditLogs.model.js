@@ -17,29 +17,17 @@ const auditLogSchema = new mongoose.Schema({
         index: true
     },
 
-    action_type: {
+    access_method: {
         type: String,
         maxlength: 100,
         required: true,
         index: true
     },
 
-    entity_type: {
+    accessed_url: {
         type: String,
-        maxlength: 100,
         required: true,
         index: true
-    },
-
-    entity_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        required: true,
-        index: true
-    },
-
-    action_details: {
-        type: Object, // JSON object describing changes
-        required: true
     },
 
     ip_address: {
@@ -54,12 +42,6 @@ const auditLogSchema = new mongoose.Schema({
         default: null
     },
 
-    timestamp: {
-        type: Date,
-        default: Date.now,
-        index: true
-    },
-
     success: {
         type: Boolean,
         default: true
@@ -70,19 +52,32 @@ const auditLogSchema = new mongoose.Schema({
         default: null
     }
 
-}, { timestamps: false }); // explicit timestamp field
+    // entity_type: {
+    //     type: String,
+    //     maxlength: 100,
+    //     required: true,
+    //     index: true
+    // },
 
-// Indexes
-auditLogSchema.index({ user_id: 1 });
-auditLogSchema.index({ action_type: 1 });
-auditLogSchema.index({ entity_type: 1 });
-auditLogSchema.index({ entity_id: 1 });
-auditLogSchema.index({ timestamp: 1 });
-auditLogSchema.index({ ip_address: 1 });
+    // entity_id: {
+    //     type: mongoose.Schema.Types.ObjectId,
+    //     required: true,
+    //     index: true
+    // },
 
-// Composite indexes
-auditLogSchema.index({ user_id: 1, timestamp: 1 });
-auditLogSchema.index({ entity_type: 1, entity_id: 1 });
+    // action_details: {
+    //     type: Object, // JSON object describing changes
+    //     required: true
+    // },
+
+    
+    // timestamp: {
+    //     type: Date,
+    //     default: Date.now,
+    //     index: true
+    // },
+
+}, { timestamps: true }); // explicit timestamp field
 
 const AuditLog = mongoose.model("AuditLog", auditLogSchema);
 

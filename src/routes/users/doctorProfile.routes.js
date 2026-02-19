@@ -8,11 +8,12 @@ import {
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import {checkDoctorRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js";
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
 async function doctorProfileRoutes(fastify, option) {
   const redis = option.redis;
   
-  fastify.post("/doctor-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole] }, 
+  fastify.post("/doctor-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole, dataAccessLogger] }, 
     async (request, reply) => {
       await redis.del(`doctorProfile:${request.user._id}`)
       await redis.del(`doctorProfile:all`)
@@ -20,7 +21,7 @@ async function doctorProfileRoutes(fastify, option) {
     }
   );
 
-  fastify.get("/doctor-profile/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]}, 
+  fastify.get("/doctor-profile/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]}, 
     async (request, reply) => {
       const cacheKey = `doctorProfile:all`
 
@@ -44,7 +45,7 @@ async function doctorProfileRoutes(fastify, option) {
     }
   )
 
-  fastify.get("/doctor-profile/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole]}, 
+  fastify.get("/doctor-profile/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]}, 
     async (request, reply) => {
       const cacheKey = `doctorProfile:${request.params.userId}`;
 
@@ -68,7 +69,7 @@ async function doctorProfileRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/doctor-profile/:user_id",{ preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole]}, 
+  fastify.put("/doctor-profile/:user_id/update",{ preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole, dataAccessLogger]}, 
     async (request, reply) => {
       await redis.del(`doctorProfile:${request.params.user_id}`)
       await redis.del(`doctorProfile:all`)
@@ -76,7 +77,7 @@ async function doctorProfileRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/doctor-profile/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole]}, 
+  fastify.put("/doctor-profile/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger]}, 
     async (request, reply) => {
       await redis.del(`doctorProfile:${request.params.user_id}`)
       await redis.del(`doctorProfile:all`)
