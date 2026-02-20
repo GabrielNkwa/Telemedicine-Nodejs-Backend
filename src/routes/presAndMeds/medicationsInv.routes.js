@@ -34,9 +34,12 @@ export default async function medicationInventoryRoutes(fastify, option) {
         }
 
         const inventories = await getInventories(request, reply);
-        await redis.set(cacheKey, JSON.stringify(inventories), "EX", 3600);
-        console.log("============================ DB INVENTORY ==============================");
-        console.log(inventories);
+        if (inventories) {
+            await redis.set(cacheKey, JSON.stringify(inventories), "EX", 3600);
+            console.log("============================ DB INVENTORY ==============================");
+            console.log(inventories);
+        }
+        
         return inventories;
     });
 
@@ -54,7 +57,7 @@ export default async function medicationInventoryRoutes(fastify, option) {
 
         const inventory = await getInventoryById(request, reply);
         if (!inventory) return;
-
+        
         await redis.set(cacheKey, JSON.stringify(inventory), "EX", 3600);
         console.log("============================ DB INVENTORY ITEM ==============================");
         console.log(inventory);

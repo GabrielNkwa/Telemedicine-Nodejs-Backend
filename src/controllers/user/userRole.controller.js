@@ -8,7 +8,7 @@ export const assignRole = async (request, reply) => {
     if (!role_type) return reply.code(400).send({ error: 'role_type is required' });
 
     if (role_type === "admin") {
-      return reply.code(401).send({error: "Unauthorized"})
+      return reply.code(403).send({error: "Admin role cannot be self-assigned"})
     }
 
     const existingRole = await UserRole.findOne({ user_id: userId, role_type });

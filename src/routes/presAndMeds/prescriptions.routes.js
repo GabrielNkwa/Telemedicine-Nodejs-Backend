@@ -34,9 +34,11 @@ export default async function prescriptionRoutes(fastify, option) {
         }
 
         const prescriptions = await getPrescriptions(request, reply);
-        await redis.set(cacheKey, JSON.stringify(prescriptions), "EX", 3600);
-        console.log("============================ DB PRESCRIPTIONS ==============================");
-        console.log(prescriptions);
+        if (prescriptions) {
+            await redis.set(cacheKey, JSON.stringify(prescriptions), "EX", 3600);
+            console.log("============================ DB PRESCRIPTIONS ==============================");
+            console.log(prescriptions);
+        }
         return prescriptions;
     });
 
@@ -78,6 +80,9 @@ export default async function prescriptionRoutes(fastify, option) {
         const result = await deletePrescription(request, reply);
         if (reply.statusCode === 204) {
             await redis.del(`prescription:${request.params.id}`);
+            if (result.patient_id) {
+                await redis.del(`patient:${result.patient_id}:prescriptions`);
+            }
         }
         return result;
     });
@@ -90,9 +95,9 @@ export default async function prescriptionRoutes(fastify, option) {
 
         if (reply.statusCode === 200) {
             await redis.del(`prescription:${request.params.id}`);
-        if (result.patient_id) {
-            await redis.del(`patient:${result.patient_id}:prescriptions`);
-        }
+            if (result.patient_id) {
+                await redis.del(`patient:${result.patient_id}:prescriptions`);
+            }
         }
 
         return result;

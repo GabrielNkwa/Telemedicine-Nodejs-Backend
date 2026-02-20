@@ -7,6 +7,10 @@ export async function createPrescription(request, reply) {
   try {
     const user_role = await UserRole.findOne({ user_id: request.user._id })
 
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+
     // Role check
     if (user_role.role_type !== "doctor") {
       return reply.code(403).send({ error: "Only doctors can make prescriptions" });
@@ -28,7 +32,50 @@ export async function createPrescription(request, reply) {
 // Get all prescriptions for a patient
 export async function getPrescriptions(request, reply) {
   try {
-    return await Prescription.find({ patient_id: request.params.patient_id });
+    const user_role = await UserRole.findOne({ user_id: request.user._id });
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+
+    // Patients can only view their own prescriptions
+    if (user_role.role_type === "patient") {
+      if (request.user._id.toString() !== request.params.patient_id.toString()) {
+        return reply.code(403).send({ error: "You do not have permission to view these prescriptions" });
+      }
+    }
+
+    // Doctors can view prescriptions they authored
+    else if (user_role.role_type === "doctor") {
+      const prescriptions = await Prescription.find({
+        patient_id: request.params.patient_id,
+        prescriber_id: request.user._id
+      });
+      return reply.code(200).send(prescriptions);
+    }
+
+    // Pharmacists can view prescriptions assigned to their pharmacy
+    else if (user_role.role_type === "pharmacist") {
+      const memberships = await OrganizationMember.find({
+        user_id: request.user._id,
+        role_in_organization: "pharmacist",
+        status: "active"
+      });
+      const orgIds = memberships.map(m => m.organization_id);
+      const prescriptions = await Prescription.find({
+        patient_id: request.params.patient_id,
+        pharmacy_id: { $in: orgIds }
+      });
+      return reply.code(200).send(prescriptions);
+    }
+
+    else {
+      return reply.code(403).send({ error: "Unauthorized role" });
+    }
+
+    // Default: patient role already handled above
+    const prescriptions = await Prescription.find({ patient_id: request.params.patient_id });
+    return reply.code(200).send(prescriptions);
+
   } catch (err) {
     request.log.error(err, "Failed to fetch prescriptions");
     return reply.code(500).send({ error: "Internal server error" });
@@ -38,7 +85,48 @@ export async function getPrescriptions(request, reply) {
 // Get prescription by ID
 export async function getPrescriptionById(request, reply) {
   try {
-    return await Prescription.findOne({ prescription_id: request.params.id });
+    const user_role = await UserRole.findOne({ user_id: request.user._id });
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+
+    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+    if (!prescription) {
+      return reply.code(404).send({ error: "Prescription not found" });
+    }
+
+    // Patients can only view their own prescription
+    if (user_role.role_type === "patient") {
+      if (prescription.patient_id.toString() !== request.user._id.toString()) {
+        return reply.code(403).send({ error: "You do not have permission to view this prescription" });
+      }
+    }
+
+    // Doctors can only view prescriptions they authored
+    else if (user_role.role_type === "doctor") {
+      if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
+        return reply.code(403).send({ error: "You do not have permission to view this prescription" });
+      }
+    }
+
+    // Pharmacists can only view prescriptions assigned to their pharmacy
+    else if (user_role.role_type === "pharmacist") {
+      const membership = await OrganizationMember.findOne({
+        user_id: request.user._id,
+        organization_id: prescription.pharmacy_id,
+        role_in_organization: "pharmacist",
+        status: "active"
+      });
+      if (!membership) {
+        return reply.code(403).send({ error: "You are not authorized to view this prescription" });
+      }
+    }
+
+    else {
+      return reply.code(403).send({ error: "Unauthorized role" });
+    }
+
+    return reply.code(200).send(prescription);
   } catch (err) {
     request.log.error(err, "Failed to fetch prescription");
     return reply.code(500).send({ error: "Internal server error" });
@@ -48,6 +136,17 @@ export async function getPrescriptionById(request, reply) {
 // Update prescription with ownership check
 export async function updatePrescription(request, reply) {
   try {
+    const user_role = await UserRole.findOne({ user_id: request.user._id })
+
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+
+    // Role check
+    if (user_role.role_type !== "doctor") {
+      return reply.code(403).send({ error: "Only doctors can update prescriptions" });
+    }
+
     const prescription = await Prescription.findOne({ prescription_id: request.params.id });
     if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
 
@@ -67,6 +166,17 @@ export async function updatePrescription(request, reply) {
 // Delete prescription with ownership check
 export async function deletePrescription(request, reply) {
   try {
+    const user_role = await UserRole.findOne({ user_id: request.user._id })
+
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+
+    // Role check
+    if (user_role.role_type !== "doctor") {
+      return reply.code(403).send({ error: "Only doctors can delete prescriptions" });
+    }
+
     const prescription = await Prescription.findOne({ prescription_id: request.params.id });
     if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
 

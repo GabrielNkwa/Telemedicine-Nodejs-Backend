@@ -17,8 +17,11 @@ export default async function medicationRoutes(fastify, option) {
   fastify.post("/medications/create", {
     preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
   }, async (request, reply) => {
-    await redis.del("medications:all");
-    return createMedication(request, reply);
+    const result = await createMedication(request, reply);
+    if (reply.statusCode === 201) {
+      await redis.del("medications:all");
+    }
+    return result;
   });
 
   fastify.get("/medications/all", {
@@ -34,9 +37,11 @@ export default async function medicationRoutes(fastify, option) {
     }
 
     const medications = await getMedications(request, reply);
-    await redis.set(cacheKey, JSON.stringify(medications), "EX", 3600);
-    console.log("============================ DB MEDICATIONS ==============================");
-    console.log(medications);
+    if (medications) {
+      await redis.set(cacheKey, JSON.stringify(medications), "EX", 3600);
+      console.log("============================ DB MEDICATIONS ==============================");
+      console.log(medications);
+    }
     return medications;
   });
 

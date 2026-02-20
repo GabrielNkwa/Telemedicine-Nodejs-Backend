@@ -17,8 +17,12 @@ export default async function prescriptionItemRoutes(fastify, option) {
     fastify.post("/prescriptions/:prescription_id/items/create", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
-        await redis.del(`prescription:${request.params.prescription_id}:items`);
-        return createPrescriptionItem(request, reply);
+        const result = await createPrescriptionItem(request, reply);
+        if (reply.statusCode === 201) {
+            await redis.del(`prescription:${request.params.prescription_id}:items`);
+        }
+        
+        return result;
     });
 
     fastify.get("/prescriptions/:prescription_id/items", {
@@ -34,9 +38,12 @@ export default async function prescriptionItemRoutes(fastify, option) {
         }
 
         const items = await getPrescriptionItems(request, reply);
-        await redis.set(cacheKey, JSON.stringify(items), "EX", 3600);
-        console.log("============================ DB PRESCRIPTION ITEMS ==============================");
-        console.log(items);
+        if (reply.sent) return;
+        if (items) {
+            await redis.set(cacheKey, JSON.stringify(items), "EX", 3600);
+            console.log("============================ DB PRESCRIPTION ITEMS ==============================");
+            console.log(items);
+        }
         return items;
     });
 
@@ -78,6 +85,9 @@ export default async function prescriptionItemRoutes(fastify, option) {
         const result = await deletePrescriptionItem(request, reply);
         if (reply.statusCode === 204) {
             await redis.del(`prescriptionItem:${request.params.id}`);
+            if (result.prescription_id) {
+                await redis.del(`prescription:${result.prescription_id}:items`);
+            }
         }
         return result;
     });

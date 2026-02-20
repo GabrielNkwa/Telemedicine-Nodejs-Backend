@@ -1,12 +1,51 @@
 import MedicationInventory from "../../models/presAndMeds/medicationInv.model.js";
 
+// Define allowed fields for creation
+const allowedCreateFields = [
+  "medication_id",
+  "batch_number",
+  "quantity_in_stock",
+  "unit_price",
+  "cost_price",
+  "expiry_date",
+  "supplier",
+  "reorder_level",
+  "reorder_quantity",
+  "location_in_pharmacy",
+  "status",
+  "last_restocked_at"
+];
+
+// Define allowed fields for update
+const allowedUpdateFields = [
+  "batch_number",
+  "quantity_in_stock",
+  "unit_price",
+  "cost_price",
+  "expiry_date",
+  "supplier",
+  "reorder_level",
+  "reorder_quantity",
+  "location_in_pharmacy",
+  "status",
+  "last_restocked_at"
+];
+
+// Utility to pick only whitelisted fields
+function pickFields(source, allowed) {
+  return Object.fromEntries(
+    Object.entries(source).filter(([key]) => allowed.includes(key))
+  );
+}
+
 // Create inventory record
 export async function createInventory(request, reply) {
     try {
+        const safeBody = pickFields(request.body, allowedCreateFields);
         const inventory = new MedicationInventory({
-        ...request.body,
-        organization_id: request.params.organization_id,
-        created_by: request.user._id // track ownership
+            ...safeBody,
+            organization_id: request.params.organization_id,
+            created_by: request.user._id
         });
         await inventory.save();
         return reply.code(201).send(inventory);
@@ -19,7 +58,12 @@ export async function createInventory(request, reply) {
 // Get all inventory for an organization
 export async function getInventories(request, reply) {
     try {
-        return await MedicationInventory.find({ organization_id: request.params.organization_id });
+        const inventories = await MedicationInventory.find({ organization_id: request.params.organization_id });
+        if (!inventories) {
+            return reply.code(404).send({ error: "Inventories not found" });
+        }
+        return inventories;
+    
     } catch (err) {
         request.log.error(err, "Failed to fetch inventories");
         return reply.code(500).send({ error: "Internal server error" });
@@ -29,7 +73,11 @@ export async function getInventories(request, reply) {
 // Get inventory by ID
 export async function getInventoryById(request, reply) {
     try {
-        return await MedicationInventory.findOne({ inventory_id: request.params.id });
+        const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
+        if (!inventory) {
+            return reply.code(404).send({ error: "Inventory not found" });
+        }
+        return inventory;
     } catch (err) {
         request.log.error(err, "Failed to fetch inventory");
         return reply.code(500).send({ error: "Internal server error" });
@@ -46,7 +94,8 @@ export async function updateInventory(request, reply) {
             return reply.code(403).send({ error: "You do not have permission to update this inventory" });
         }
 
-        Object.assign(inventory, request.body);
+        const safeUpdates = pickFields(request.body, allowedUpdateFields);
+        Object.assign(inventory, safeUpdates);
         await inventory.save();
         return reply.code(200).send(inventory);
     } catch (err) {
