@@ -63,25 +63,25 @@ export default async function prescriptionRoutes(fastify, option) {
         return prescription;
     });
 
-    fastify.put("/prescriptions/:id/update", {
+    fastify.put("/prescriptions/:patient_id/update/:id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
         const result = await updatePrescription(request, reply);
         if (reply.statusCode === 200) {
             await redis.del(`prescription:${request.params.id}`);
-            await redis.del(`patient:${result.patient_id}:prescriptions`);
+            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
         }
         return result;
     });
 
-    fastify.delete("/prescriptions/:id/delete", {
+    fastify.delete("/prescriptions/:patient_id/delete/:id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
         const result = await deletePrescription(request, reply);
         if (reply.statusCode === 204) {
             await redis.del(`prescription:${request.params.id}`);
             if (result.patient_id) {
-                await redis.del(`patient:${result.patient_id}:prescriptions`);
+                await redis.del(`patient:${request.params.patient_id}:prescriptions`);
             }
         }
         return result;

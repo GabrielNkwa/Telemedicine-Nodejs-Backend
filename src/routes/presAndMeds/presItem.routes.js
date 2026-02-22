@@ -68,13 +68,13 @@ export default async function prescriptionItemRoutes(fastify, option) {
         return item;
     });
 
-    fastify.put("/prescriptions/items/:id/update", {
+    fastify.put("/prescriptions/items/:id/update/:prescription_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
         const result = await updatePrescriptionItem(request, reply);
         if (reply.statusCode === 200) {
             await redis.del(`prescriptionItem:${request.params.id}`);
-            await redis.del(`prescription:${result.prescription_id}:items`);
+            await redis.del(`prescription:${request.params.prescription_id}:items`);
         }
         return result;
     });
@@ -93,13 +93,13 @@ export default async function prescriptionItemRoutes(fastify, option) {
     });
 
     // Pharmacist dispensing route
-    fastify.put("/prescriptions/items/:id/dispense", {
+    fastify.put("/prescriptions/items/:id/dispense/:prescription_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
         const result = await dispensePrescriptionItem(request, reply);
         if (reply.statusCode === 200) {
             await redis.del(`prescriptionItem:${request.params.id}`);
-            await redis.del(`prescription:${result.prescription_id}:items`);
+            await redis.del(`prescription:${request.params.prescription_id}:items`);
         }
         return result;
     });

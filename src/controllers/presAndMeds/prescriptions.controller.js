@@ -2,29 +2,81 @@ import Prescription from "../../models/presAndMeds/prescriptions.model.js";
 import UserRole from "../../models/users/userRole.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 
+// Define which fields doctors are allowed to set
+const doctorAllowedFields = [
+  "consultation_id",
+  "patient_id",
+  "prescription_date",
+  "prescription_number",
+  "notes_for_pharmacist",
+  "patient_instructions",
+  "organization_id"
+];
+
+// Utility to filter request.body
+function filterFields(body, allowedFields) {
+  const safeData = {};
+  for (const field of allowedFields) {
+    if (body[field] !== undefined) {
+      safeData[field] = body[field];
+    }
+  }
+  return safeData;
+}
+
 // Create prescription
 export async function createPrescription(request, reply) {
   try {
-    const user_role = await UserRole.findOne({ user_id: request.user._id })
-
+    const user_role = await UserRole.findOne({ user_id: request.user._id });
     if (!user_role) {
       return reply.code(403).send({ error: "No role assigned to user" });
     }
-
-    // Role check
     if (user_role.role_type !== "doctor") {
       return reply.code(403).send({ error: "Only doctors can make prescriptions" });
     }
 
+    const safeData = filterFields(request.body, doctorAllowedFields);
+
     const prescription = new Prescription({
-      ...request.body,
-      prescriber_id: request.user._id, // track ownership
-      organization_id: request.user.organization_id || null
+      ...safeData,
+      prescriber_id: request.user._id,
+      status: "pending", // enforce initial status
+      expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // example: 30 days expiry
     });
+
     await prescription.save();
     return reply.code(201).send(prescription);
   } catch (err) {
     request.log.error(err, "Failed to create prescription");
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
+
+// Update prescription with ownership check
+export async function updatePrescription(request, reply) {
+  try {
+    const user_role = await UserRole.findOne({ user_id: request.user._id });
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+    if (user_role.role_type !== "doctor") {
+      return reply.code(403).send({ error: "Only doctors can update prescriptions" });
+    }
+
+    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+    if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
+
+    if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
+      return reply.code(403).send({ error: "You do not have permission to update this prescription" });
+    }
+
+    const safeUpdates = filterFields(request.body, doctorAllowedFields);
+    Object.assign(prescription, safeUpdates);
+
+    await prescription.save();
+    return reply.code(200).send(prescription);
+  } catch (err) {
+    request.log.error(err, "Failed to update prescription");
     return reply.code(500).send({ error: "Internal server error" });
   }
 }
@@ -129,36 +181,6 @@ export async function getPrescriptionById(request, reply) {
     return reply.code(200).send(prescription);
   } catch (err) {
     request.log.error(err, "Failed to fetch prescription");
-    return reply.code(500).send({ error: "Internal server error" });
-  }
-}
-
-// Update prescription with ownership check
-export async function updatePrescription(request, reply) {
-  try {
-    const user_role = await UserRole.findOne({ user_id: request.user._id })
-
-    if (!user_role) {
-      return reply.code(403).send({ error: "No role assigned to user" });
-    }
-
-    // Role check
-    if (user_role.role_type !== "doctor") {
-      return reply.code(403).send({ error: "Only doctors can update prescriptions" });
-    }
-
-    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
-    if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
-
-    if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-      return reply.code(403).send({ error: "You do not have permission to update this prescription" });
-    }
-
-    Object.assign(prescription, request.body);
-    await prescription.save();
-    return reply.code(200).send(prescription);
-  } catch (err) {
-    request.log.error(err, "Failed to update prescription");
     return reply.code(500).send({ error: "Internal server error" });
   }
 }

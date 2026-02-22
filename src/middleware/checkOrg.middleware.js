@@ -1,31 +1,6 @@
 import Organization from "../models/organizations/organization.model.js";
 import OrganizationMember from "../models/organizations/orgMember.model.js"
 
-// Middleware to check if user has an organization
-export async function checkIfUserHasOrganization(request, reply) {
-  try {
-    const userId = request.user._id; // comes from fastify.authenticate (JWT payload)
-
-    // Find the organization created by this user
-    const organization = await Organization.findOne({ 
-      created_by: userId, 
-    });
-    
-    if (!organization) {
-      return reply.code(403).send({ error: "You are not authorized to create a medication, try creating an organization." });
-    }
-
-    // Attach organization_id to request for downstream handlers
-    if (organization) {
-      console.log(`User ${userId} belongs to organization ${organization._id}`);
-    }
-
-    request.organization_id = organization_id;
-  } catch (error) {
-    reply.code(500).send({ error: "Server error while checking organization" });
-  }
-}
-
 export async function checkOrganization(request, reply) {
   try {
     const userId = request.user._id; // comes from fastify.authenticate (JWT payload)
@@ -52,6 +27,31 @@ export async function checkOrganization(request, reply) {
     }
 
     request.organization_id = organization_id;
+  } catch (error) {
+    reply.code(500).send({ error: "Server error while checking organization" });
+  }
+}
+
+// Middleware to check if user has an organization
+export async function checkIfUserHasOrganization(request, reply) {
+  try {
+    const userId = request.user._id; // comes from fastify.authenticate (JWT payload)
+
+    // Find the organization created by this user
+    const organization = await Organization.findOne({ 
+      created_by: userId, 
+    });
+    
+    if (!organization) {
+      return reply.code(403).send({ error: "You are not authorized to create a medication, try creating an organization." });
+    }
+
+    // Attach organization_id to request for downstream handlers
+    if (organization) {
+      console.log(`User ${userId} belongs to organization ${organization._id}`);
+    }
+
+    request.organization_id = organization._id;
   } catch (error) {
     reply.code(500).send({ error: "Server error while checking organization" });
   }

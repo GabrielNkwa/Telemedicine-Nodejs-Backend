@@ -10,12 +10,13 @@ import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkOrganization } from "../../middleware/checkOrg.middleware.js";
+import {getOrgCheck} from "../../middleware/getOrganization.middleware.js"
 
 export default async function medicationInventoryRoutes(fastify, option) {
     const redis = option.redis;
 
     fastify.post("/organizations/:organization_id/inventory/create", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, getOrgCheck, dataAccessLogger]
     }, async (request, reply) => {
         await redis.del(`org:${request.params.organization_id}:inventory`);
         return createInventory(request, reply);

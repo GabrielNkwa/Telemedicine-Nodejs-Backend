@@ -3,24 +3,53 @@ import Prescription from "../../models/presAndMeds/prescriptions.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 import UserRole from "../../models/users/userRole.model.js";
 
+// Define which fields doctors are allowed to set
+const doctorAllowedFields = [
+  "medication_id",
+  "medication_name",
+  "dosage",
+  "form",
+  "quantity",
+  "quantity_unit",
+  "frequency",
+  "duration_days",
+  "route",
+  "instructions",
+  "is_generic_allowed"
+];
+
+// Utility to filter request.body
+function filterFields(body, allowedFields) {
+    const safeData = {};
+    for (const field of allowedFields) {
+        if (body[field] !== undefined) {
+        safeData[field] = body[field];
+        }
+    }
+    return safeData;
+}
+
 // Create prescription item
 export async function createPrescriptionItem(request, reply) {
     try {
-        const user_role = await UserRole.findOne({user_id: request.user._id})
-        
+        const user_role = await UserRole.findOne({ user_id: request.user._id });
         if (!user_role) {
             return reply.code(403).send({ error: "No role assigned to user" });
         }
-
-        // Role check
         if (user_role.role_type !== "doctor") {
-        return reply.code(403).send({ error: "Only doctors can make prescription items" });
+            return reply.code(403).send({ error: "Only doctors can make prescription items" });
         }
 
+        const safeData = filterFields(request.body, doctorAllowedFields);
+
         const item = new PrescriptionItem({
-        ...request.body,
-        prescription_id: request.params.prescription_id
+            ...safeData,
+            prescription_id: request.params.prescription_id,
+            is_dispensed: false, // enforce default
+            dispensed_at: null,
+            dispensed_quantity: null
         });
+
         await item.save();
         return reply.code(201).send(item);
     } catch (err) {
@@ -28,6 +57,39 @@ export async function createPrescriptionItem(request, reply) {
         return reply.code(500).send({ error: "Internal server error" });
     }
 }
+
+// Update item (ownership: prescriber of parent prescription)
+export async function updatePrescriptionItem(request, reply) {
+    try {
+        const user_role = await UserRole.findOne({ user_id: request.user._id });
+        if (!user_role) {
+            return reply.code(403).send({ error: "No role assigned to user" });
+        }
+        if (user_role.role_type !== "doctor") {
+            return reply.code(403).send({ error: "Only doctors can update prescription items" });
+        }
+
+        const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
+        if (!item) return reply.code(404).send({ error: "Prescription item not found" });
+
+        const prescription = await Prescription.findById(item.prescription_id);
+        if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });
+
+        if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
+            return reply.code(403).send({ error: "You do not have permission to update this item" });
+        }
+
+        const safeUpdates = filterFields(request.body, doctorAllowedFields);
+        Object.assign(item, safeUpdates);
+
+        await item.save();
+        return reply.code(200).send(item);
+    } catch (err) {
+        request.log.error(err, "Failed to update prescription item");
+        return reply.code(500).send({ error: "Internal server error" });
+    }
+}
+
 
 // Get all items for a prescription
 export async function getPrescriptionItems(request, reply) {
@@ -117,39 +179,6 @@ export async function getPrescriptionItemById(request, reply) {
         return reply.code(200).send(item);
     } catch (err) {
         request.log.error(err, "Failed to fetch prescription item");
-        return reply.code(500).send({ error: "Internal server error" });
-    }
-}
-
-// Update item (ownership: prescriber of parent prescription)
-export async function updatePrescriptionItem(request, reply) {
-    try {
-        const user_role = await UserRole.findOne({user_id: request.user._id})
-        
-        if (!user_role) {
-            return reply.code(403).send({ error: "No role assigned to user" });
-        }
-
-        // Role check
-        if (user_role.role_type !== "doctor") {
-            return reply.code(403).send({ error: "Only doctors can update prescription items" });
-        }
-
-        const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
-        if (!item) return reply.code(404).send({ error: "Prescription item not found" });
-
-        const prescription = await Prescription.findById(item.prescription_id);
-        if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });
-
-        if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-            return reply.code(403).send({ error: "You do not have permission to update this item" });
-        }
-
-        Object.assign(item, request.body);
-        await item.save();
-        return reply.code(200).send(item);
-    } catch (err) {
-        request.log.error(err, "Failed to update prescription item");
         return reply.code(500).send({ error: "Internal server error" });
     }
 }
