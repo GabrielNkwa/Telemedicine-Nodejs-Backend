@@ -37,6 +37,7 @@ import medicationRoutes from './src/routes/presAndMeds/medications.routes.js'
 import medicationInventoryRoutes from './src/routes/presAndMeds/medicationsInv.routes.js';
 import prescriptionRoutes from './src/routes/presAndMeds/prescriptions.routes.js';
 import prescriptionItemRoutes from './src/routes/presAndMeds/presItem.routes.js'
+import sysSetAndConfigRoutes from './src/routes/systemConfiguration/systemSetAndConfig.routes.js';
 
 // import { initRealtimecomm } from './src/services'
 
@@ -116,6 +117,7 @@ app.register(medicationRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(medicationInventoryRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(prescriptionRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(prescriptionItemRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(sysSetAndConfigRoutes, { prefix: "/api/v1", redis: redisClient })
 
 
 // Add request/response logging hooks

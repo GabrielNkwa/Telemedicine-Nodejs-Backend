@@ -66,11 +66,6 @@ systemSettingSchema.pre("save", function(next) {
     next();
 });
 
-// Indexes
-systemSettingSchema.index({ setting_key: 1 }, { unique: true });
-systemSettingSchema.index({ setting_category: 1 });
-systemSettingSchema.index({ is_public: 1 });
-
 const SystemSetting = mongoose.model("SystemSetting", systemSettingSchema);
 
 export default SystemSetting;

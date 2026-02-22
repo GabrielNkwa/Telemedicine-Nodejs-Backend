@@ -35,6 +35,18 @@ const adminProfileSchema = new mongoose.Schema({
         type: [String], // Array of granular permissions
         required: true
     },
+    
+    credentials_verified: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
+    
+    verified_by: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null
+    },
 
     created_at: {
         type: Date,

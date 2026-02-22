@@ -19,7 +19,7 @@ const paymentMethodSchema = new mongoose.Schema({
 
     method_type: {
         type: String,
-        enum: ["credit_card", "debit_card", "bank_account", "digital_wallet"],
+        enum: ["credit_card", "debit_card", "bank_transfer", "digital_wallet"],
         required: true
     },
 

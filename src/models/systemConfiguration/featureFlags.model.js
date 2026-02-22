@@ -66,10 +66,6 @@ featureFlagSchema.pre("save", function(next) {
     next();
 });
 
-// Indexes
-featureFlagSchema.index({ flag_name: 1 }, { unique: true });
-featureFlagSchema.index({ is_enabled: 1 });
-
 const FeatureFlag = mongoose.model("FeatureFlag", featureFlagSchema);
 
 export default FeatureFlag;
