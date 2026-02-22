@@ -59,7 +59,7 @@ export async function createInventory(request, reply) {
 export async function getInventories(request, reply) {
     try {
         const inventories = await MedicationInventory.find({ organization_id: request.params.organization_id });
-        if (!inventories) {
+        if (inventories.length === 0) {
             return reply.code(404).send({ error: "Inventories not found" });
         }
         return inventories;

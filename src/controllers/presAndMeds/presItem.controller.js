@@ -169,9 +169,9 @@ export async function getPrescriptionItemById(request, reply) {
                 role_in_organization: "pharmacist",
                 status: "active"
             });
-        if (!membership) {
-            return reply.code(403).send({ error: "You are not authorized to view this item" });
-        }
+            if (!membership) {
+                return reply.code(403).send({ error: "You are not authorized to view this item" });
+            }
         } else {
             return reply.code(403).send({ error: "Unauthorized role" });
         }
@@ -194,7 +194,7 @@ export async function deletePrescriptionItem(request, reply) {
 
         // Role check
         if (user_role.role_type !== "doctor") {
-            return reply.code(403).send({ error: "Only doctors can make prescription items" });
+            return reply.code(403).send({ error: "Only doctors can delete prescription items" });
         }
 
         const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
@@ -226,6 +226,9 @@ export async function dispensePrescriptionItem(request, reply) {
 
         const user_role = await UserRole.findOne({user_id: request.user._id})
         
+        if (!user_role) {
+            return reply.code(403).send({ error: "No role assigned to user" });
+        }
         // Role check
         if (user_role.role_type !== "pharmacist") {
         return reply.code(403).send({ error: "Only pharmacists can dispense prescription items" });

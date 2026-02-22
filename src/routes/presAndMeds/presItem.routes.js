@@ -79,15 +79,13 @@ export default async function prescriptionItemRoutes(fastify, option) {
         return result;
     });
 
-    fastify.delete("/prescriptions/items/:id/delete", {
+    fastify.delete("/prescriptions/items/:id/delete/:prescription_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
         const result = await deletePrescriptionItem(request, reply);
         if (reply.statusCode === 204) {
             await redis.del(`prescriptionItem:${request.params.id}`);
-            if (result.prescription_id) {
-                await redis.del(`prescription:${result.prescription_id}:items`);
-            }
+            await redis.del(`prescription:${request.params.prescription_id}:items`);
         }
         return result;
     });

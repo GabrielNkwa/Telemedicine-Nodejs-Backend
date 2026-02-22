@@ -59,6 +59,7 @@ export async function updatePrescription(request, reply) {
     if (!user_role) {
       return reply.code(403).send({ error: "No role assigned to user" });
     }
+
     if (user_role.role_type !== "doctor") {
       return reply.code(403).send({ error: "Only doctors can update prescriptions" });
     }
@@ -94,6 +95,9 @@ export async function getPrescriptions(request, reply) {
       if (request.user._id.toString() !== request.params.patient_id.toString()) {
         return reply.code(403).send({ error: "You do not have permission to view these prescriptions" });
       }
+
+      const prescriptions = await Prescription.find({ patient_id: request.params.patient_id });
+      return reply.code(200).send(prescriptions);
     }
 
     // Doctors can view prescriptions they authored
@@ -123,10 +127,6 @@ export async function getPrescriptions(request, reply) {
     else {
       return reply.code(403).send({ error: "Unauthorized role" });
     }
-
-    // Default: patient role already handled above
-    const prescriptions = await Prescription.find({ patient_id: request.params.patient_id });
-    return reply.code(200).send(prescriptions);
 
   } catch (err) {
     request.log.error(err, "Failed to fetch prescriptions");
@@ -223,6 +223,10 @@ export async function verifyPrescription(request, reply) {
 
     const user_role = await UserRole.findOne({ user_id: request.user._id })
 
+    if (!user_role) {
+      return reply.code(403).send({ error: "No role assigned to user" });
+    }
+    
     // Role check
     if (user_role.role_type !== "pharmacist") {
       return reply.code(403).send({ error: "Only pharmacists can verify prescriptions" });

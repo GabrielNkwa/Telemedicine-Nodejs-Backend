@@ -1,26 +1,7 @@
 import Medication from "../../models/presAndMeds/medications.model.js";
 
 // Fields allowed during creation
-const allowedCreateFields = [
-  "medication_name",
-  "generic_name",
-  "brand_names",
-  "drug_class",
-  "controlled_substance_schedule",
-  "forms_available",
-  "strengths_available",
-  "manufacturer",
-  "description",
-  "indications",
-  "contraindications",
-  "side_effects",
-  "interactions",
-  "pregnancy_category",
-  "requires_prescription"
-];
-
-// Fields allowed during update
-const allowedUpdateFields = [
+const allowedFields = [
   "medication_name",
   "generic_name",
   "brand_names",
@@ -48,7 +29,7 @@ function pickFields(source, allowed) {
 // Create a new medication
 export async function createMedication(request, reply) {
   try {
-    const safeBody = pickFields(request.body, allowedCreateFields);
+    const safeBody = pickFields(request.body, allowedFields);
 
     const medication = new Medication({
       ...safeBody,
@@ -101,7 +82,7 @@ export async function updateMedication(request, reply) {
       return reply.code(403).send({ error: "You do not have permission to update this medication" });
     }
 
-    const safeUpdates = pickFields(request.body, allowedUpdateFields);
+    const safeUpdates = pickFields(request.body, allowedFields);
     Object.assign(medication, safeUpdates);
 
     await medication.save();

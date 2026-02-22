@@ -34,6 +34,7 @@ export default async function prescriptionRoutes(fastify, option) {
         }
 
         const prescriptions = await getPrescriptions(request, reply);
+        if (reply.sent) return;
         if (prescriptions) {
             await redis.set(cacheKey, JSON.stringify(prescriptions), "EX", 3600);
             console.log("============================ DB PRESCRIPTIONS ==============================");
@@ -80,24 +81,20 @@ export default async function prescriptionRoutes(fastify, option) {
         const result = await deletePrescription(request, reply);
         if (reply.statusCode === 204) {
             await redis.del(`prescription:${request.params.id}`);
-            if (result.patient_id) {
-                await redis.del(`patient:${request.params.patient_id}:prescriptions`);
-            }
+            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
         }
         return result;
     });
 
     // Pharmacist verification route
-    fastify.put("/prescriptions/:id/verify", {
+    fastify.put("/prescriptions/:id/verify/:patient_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
         const result = await verifyPrescription(request, reply);
 
         if (reply.statusCode === 200) {
             await redis.del(`prescription:${request.params.id}`);
-            if (result.patient_id) {
-                await redis.del(`patient:${result.patient_id}:prescriptions`);
-            }
+            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
         }
 
         return result;

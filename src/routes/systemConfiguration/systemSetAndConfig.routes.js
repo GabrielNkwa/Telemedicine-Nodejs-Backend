@@ -33,8 +33,10 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
         preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ]
     }, async (request, reply) => {
         const result = await updateFeatureFlag(request, reply);
-        await redis.del("config:flags:all");
-        await redis.del(`config:flag:${request.params.id}`);
+        if (reply.statusCode === 200) {
+            await redis.del("config:flags:all");
+            await redis.del(`config:flag:${request.params.id}`);
+        }
         return result;
     });
 
@@ -70,7 +72,7 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
         }
 
         const flags = await FeatureFlag.find({ is_enabled: true });
-        if (flags) {
+        if (flags.length > 0) {
             await redis.set(cacheKey, JSON.stringify(flags), "EX", 3600);
             console.log("===== DB FEATURE FLAGS =====");
         }
@@ -89,7 +91,7 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
         }
 
         const settings = await SystemSetting.find({ is_public: true });
-        if (settings) {
+        if (settings.length > 0) {
             await redis.set(cacheKey, JSON.stringify(settings), "EX", 3600);
             console.log("===== DB SYSTEM SETTINGS =====");
         }

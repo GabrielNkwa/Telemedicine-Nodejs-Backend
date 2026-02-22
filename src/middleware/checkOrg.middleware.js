@@ -46,11 +46,7 @@ export async function checkIfUserHasOrganization(request, reply) {
       return reply.code(403).send({ error: "You are not authorized to create a medication, try creating an organization." });
     }
 
-    // Attach organization_id to request for downstream handlers
-    if (organization) {
-      console.log(`User ${userId} belongs to organization ${organization._id}`);
-    }
-
+    console.log(`User ${userId} belongs to organization ${organization._id}`);
     request.organization_id = organization._id;
   } catch (error) {
     reply.code(500).send({ error: "Server error while checking organization" });
