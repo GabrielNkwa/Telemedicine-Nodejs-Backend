@@ -200,6 +200,10 @@ export async function deletePrescriptionItem(request, reply) {
         const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
         if (!item) return reply.code(404).send({ error: "Prescription item not found" });
 
+        if (item.prescription_id.toString() !== request.params.prescription_id) {
+            return reply.code(400).send({ error: "prescription_id does not match this item" });
+        }
+
         const prescription = await Prescription.findById(item.prescription_id);
         if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });
 

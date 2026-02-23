@@ -21,11 +21,10 @@ const userSchema = new mongoose.Schema({
     phone_number: {
         type: String,
         maxlength: 20,
-        unique: true,
         index: true,
         default: null
     },
-
+    
     password_hash: {
         type: String,
         maxlength: 255,
@@ -48,6 +47,21 @@ const userSchema = new mongoose.Schema({
         required: true,
         index: true,
         default: "pending_verification"
+    },
+
+    auth_provider: { 
+        type: String, 
+        enum: ["local", "google", "apple"], 
+        default: "local", 
+        required: true, 
+        index: true 
+    }, 
+    
+    googleId: { 
+        type: String, 
+        unique: true, 
+        sparse: true, // allows null values but enforces uniqueness when present 
+        index: true 
     },
 
     created_at: {

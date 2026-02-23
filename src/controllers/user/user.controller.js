@@ -35,7 +35,7 @@ export const getUserById = async (request, reply) => {
 
 export const register = async (request, reply) => {
   try {
-    const { email, phone_number, password, is_vendor, is_customer } = request.body;
+    const { email, password } = request.body;
 
     if (!email || !password) {
       return reply.code(401).send({ error: "Email and password required" });
@@ -57,8 +57,8 @@ export const register = async (request, reply) => {
 
     const user = await User.create({
       email,
-      phone_number,
       password_hash,
+      auth_provider: "local",
       account_status: "pending_verification"
     });
 

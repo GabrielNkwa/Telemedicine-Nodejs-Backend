@@ -1,5 +1,6 @@
 import twilio from "twilio"
-import jwt from "jsonwebtoken";
+// import jwt from "jsonwebtoken";
+import User from "../../models/users/user.model.js";
 
 const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN;
@@ -10,6 +11,69 @@ const accountSid = TWILIO_ACCOUNT_SID;
 const authToken = TWILIO_AUTH_TOKEN;
 const client = twilio(accountSid, authToken);
 
+export const submitPhoneNumber = async (request, reply) => {
+  try {
+    const { phone_number } = request.body;
+    const userId = request.user._id;
+
+    if (!phone_number) {
+      return reply.code(400).send({ error: "Phone number required" });
+    }
+
+    // Check if another user already has this phone number
+    const existingUser = await User.findOne({ phone_number });
+    if (existingUser && !existingUser._id.equals(userId)) {
+      return reply.code(409).send({ error: "A user with this phone number already exists." });
+    }
+
+    // Update the logged-in user
+    const user = await User.findById(userId);
+    if (!user) {
+      return reply.code(404).send({ error: "User not found." });
+    }
+
+    user.phone_number = phone_number;
+    user.is_phone_verified = false; // reset verification status
+    await user.save();
+
+    reply.code(201).send({ message: "Phone number added successfully." });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+};
+
+export const updatePhoneNumber = async (request, reply) => {
+  try {
+    const { phone_number } = request.body;
+    const userId = request.user._id;
+
+    if (!phone_number) {
+      return reply.code(400).send({ error: "Phone number required" });
+    }
+
+    // Check if another user already has this phone number
+    const existingUser = await User.findOne({ phone_number });
+    if (existingUser && !existingUser._id.equals(userId)) {
+      return reply.code(409).send({ error: "Phone number already in use by another account." });
+    }
+
+    // Update current user
+    const user = await User.findById(userId);
+    if (!user) {
+      return reply.code(404).send({ error: "User not found." });
+    }
+
+    user.phone_number = phone_number;
+    user.is_phone_verified = false;
+    await user.save();
+
+    reply.code(200).send({ message: "Phone number updated successfully." });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+};
 
 // Start phone verification (send OTP via SMS)
 export const verifyPhoneNumber = async (request, reply) => {

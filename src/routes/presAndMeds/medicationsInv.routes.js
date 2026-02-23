@@ -36,7 +36,7 @@ export default async function medicationInventoryRoutes(fastify, option) {
 
         const inventories = await getInventories(request, reply);
         if (reply.sent) return;
-        if (inventories) {
+        if (inventories && inventories.length > 0) {
             await redis.set(cacheKey, JSON.stringify(inventories), "EX", 3600);
             console.log("============================ DB INVENTORY ==============================");
             console.log(inventories);

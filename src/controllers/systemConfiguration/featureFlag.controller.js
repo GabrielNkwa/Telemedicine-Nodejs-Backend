@@ -38,15 +38,20 @@ export async function createFeatureFlag(request, reply) {
 
 // Update flag (admin only)
 export async function updateFeatureFlag(request, reply) {
-    const role = await UserRole.findOne({ user_id: request.user._id });
-    if (!role || role.role_type !== "admin") {
-        return reply.code(403).send({ error: "Only admins can update feature flags" });
+    try {
+        const role = await UserRole.findOne({ user_id: request.user._id });
+        if (!role || role.role_type !== "admin") {
+            return reply.code(403).send({ error: "Only admins can update feature flags" });
+        }
+        const flag = await FeatureFlag.findOne({ flag_id: request.params.id });
+        if (!flag) return reply.code(404).send({ error: "Flag not found" });
+ 
+        const safeUpdates = filterFields(request.body, flagAllowedFields);
+        Object.assign(flag, safeUpdates);
+        await flag.save();
+        return reply.code(200).send(flag);
+    } catch (error) {
+        request.log.error(error, "Failed to update feature flag");
+        return reply.code(500).send({ error: "Internal server error" });
     }
-    const flag = await FeatureFlag.findOne({ flag_id: request.params.id });
-    if (!flag) return reply.code(404).send({ error: "Flag not found" });
-
-    const safeUpdates = filterFields(request.body, flagAllowedFields);
-    Object.assign(flag, safeUpdates);
-    await flag.save();
-    return reply.code(200).send(flag);
 }

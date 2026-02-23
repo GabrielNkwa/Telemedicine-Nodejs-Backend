@@ -1,6 +1,6 @@
 import Medication from "../../models/presAndMeds/medications.model.js";
 
-// Fields allowed during creation
+// Fields allowed during creation and update
 const allowedFields = [
   "medication_name",
   "generic_name",

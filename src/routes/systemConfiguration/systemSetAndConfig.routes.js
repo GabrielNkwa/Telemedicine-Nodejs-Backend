@@ -55,8 +55,10 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
         preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ]
     }, async (request, reply) => {
         const result = await updateSystemSetting(request, reply);
-        await redis.del("config:settings:all");
-        await redis.del(`config:setting:${request.params.id}`);
+        if (reply.statusCode === 200) {
+            await redis.del("config:settings:all");
+            await redis.del(`config:setting:${request.params.id}`);
+        }
         return result;
     });
 

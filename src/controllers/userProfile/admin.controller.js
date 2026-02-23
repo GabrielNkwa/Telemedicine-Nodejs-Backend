@@ -1,45 +1,124 @@
-import AdminProfile from '../../models/userProfiles/adminProfile.model.js';
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
-export const upsertAdminProfile = async (request, reply) => {
+// Create admin profile
+export async function createAdminProfile(request, reply) {
   try {
-    const userId = request.user.user_id;
-    const userRoles = request.user.roles || [];
+    const { user_id, admin_level, organization_id, permissions } = request.body;
 
-    if (!userRoles.includes('admin') && !userRoles.includes('super_admin'))
-      return reply.code(403).send({ error: 'Admin access required' });
+    // Required field validation
+    if (!user_id || !admin_level || !permissions) {
+      return reply.code(400).send({ error: "Missing required fields" });
+    }
 
-    const allowedFields = ['admin_level', 'organization_id', 'permissions'];
-    const updateData = {};
-    allowedFields.forEach(f => {
-      if (request.body[f] !== undefined) updateData[f] = request.body[f];
+    const newProfile = new AdminProfile({
+      user_id,
+      admin_level,
+      organization_id,
+      permissions,
     });
 
-    if (!updateData.admin_level || !updateData.permissions)
-      return reply.code(400).send({ error: 'admin_level and permissions required' });
+    const savedProfile = await newProfile.save();
+    return reply.code(201).send(savedProfile);
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
 
-    const profile = await AdminProfile.findOneAndUpdate(
-      { user_id: userId },
-      { $set: updateData, $setOnInsert: { user_id: userId } },
-      { new: true, upsert: true, runValidators: true }
+// Get all verified admin profiles
+export async function getAdminsProfile(request, reply) {
+  try {
+    const profiles = await AdminProfile.find();
+
+    if (!profiles || profiles.length === 0) {
+      return reply.code(404).send({ error: "Admins not found" });
+    }
+
+    return profiles;
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
+
+// Get admin profile by user_id
+export async function getAdminProfile(request, reply) {
+  try {
+    const { userId } = request.params;
+    const profile = await AdminProfile.findOne({ user_id: userId });
+
+    if (!profile) {
+      return reply.code(404).send({ error: "Admin profile not found" });
+    }
+
+    return profile;
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
+
+// Update admin profile (safe fields only)
+export async function updateAdminProfile(request, reply) {
+  try {
+    const { user_id } = request.params;
+    const userId = request.user._id;
+
+    const allowedUpdates = ["admin_level", "organization_id", "permissions"];
+
+    if (String(userId) !== String(user_id)) {
+      return reply.code(403).send({ error: "Access denied" });
+    }
+
+    const updates = {};
+    for (const key of allowedUpdates) {
+      if (request.body[key] !== undefined) {
+        updates[key] = request.body[key];
+      }
+    }
+
+    updates.updated_at = Date.now();
+
+    const updatedProfile = await AdminProfile.findOneAndUpdate({ user_id }, updates, { new: true });
+
+    if (!updatedProfile) {
+      return reply.code(404).send({ error: "Admin profile not found" });
+    }
+
+    return reply.send(updatedProfile);
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
+
+// Verify admin credentials (restricted to super_admins)
+export async function verifyAdminProfile(request, reply) {
+  try {
+
+    const { user_id } = request.params;
+    const verified_by = request.user._id;
+
+    const updatedProfile = await AdminProfile.findOneAndUpdate(
+      { user_id },
+      {
+        credentials_verified: true,
+        verified_by,
+        updated_at: Date.now(),
+      },
+      { new: true }
     );
 
-    reply.send({ message: 'Admin profile updated', adminProfile: profile });
-  } catch (err) {
-    console.error(err);
-    reply.code(500).send({ error: 'Internal Server Error' });
-  }
-};
+    if (!updatedProfile) {
+      return reply.code(404).send({ error: "Admin profile not found" });
+    }
 
-export const getAdminProfile = async (request, reply) => {
-  try {
-    const profile = await AdminProfile.findOne({ user_id: request.user.user_id });
-    if (!profile) return reply.code(404).send({ error: 'Admin profile not found' });
-    reply.send({ adminProfile: profile });
-  } catch (err) {
-    console.error(err);
-    reply.code(500).send({ error: 'Internal Server Error' });
+    return reply.send(updatedProfile);
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ error: "Internal server error" });
   }
-};
+}
 
 export const updatePermissions = async (request, reply) => {
   try {

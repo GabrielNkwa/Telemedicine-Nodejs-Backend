@@ -86,7 +86,8 @@ export async function supportStaffAdmin(request, reply) {
     
     const adminLevel = await AdminProfile.findOne({
       user_id: userId,
-      admin_level: "support_staff"
+      admin_level: "support_staff",
+      credentials_verified: true
     })
 
     if (!adminLevel) {

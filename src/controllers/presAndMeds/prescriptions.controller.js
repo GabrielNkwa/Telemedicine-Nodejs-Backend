@@ -221,6 +221,10 @@ export async function verifyPrescription(request, reply) {
       return reply.code(404).send({ error: "Prescription not found" });
     }
 
+    if (prescription.patient_id.toString() !== request.params.patient_id) {
+      return reply.code(400).send({ error: "patient_id does not match this prescription" });
+    }  
+
     const user_role = await UserRole.findOne({ user_id: request.user._id })
 
     if (!user_role) {
