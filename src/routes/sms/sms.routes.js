@@ -4,11 +4,21 @@ export default async function smsRoutes(fastify, option) {
     // sms Routes
     fastify.put("/sms/add-phone", {
         preHandler: fastify.authenticate
-    }, smsController.submitPhoneNumber);
+    }, async (request, reply) => {
+        await smsController.submitPhoneNumber(request, reply);
+        if (reply.statusCode === 200) {
+            await option.redis.del(`user:${request.user._id}`);
+        }
+    });
 
     fastify.put("/sms/update-phone", {
         preHandler: fastify.authenticate
-    }, smsController.updatePhoneNumber);
+    }, async (request, reply) => {
+        await smsController.updatePhoneNumber(request, reply);
+        if (reply.statusCode === 200) {
+            await option.redis.del(`user:${request.user._id}`);
+        }
+    });
 
     fastify.post("/sms/verify-phone", { 
         preHandler: fastify.authenticate 
@@ -17,9 +27,9 @@ export default async function smsRoutes(fastify, option) {
     fastify.post("/sms/confirm-phone", { 
         preHandler: fastify.authenticate 
     }, async (request, reply) => {
-        const result = await smsController.confirmPhoneVerification(request, reply);
-        // Invalidate cache
-        await option.redis.del(`user:${request.user._id}`);
-        return result;
+        await smsController.confirmPhoneVerification(request, reply);
+        if (reply.statusCode === 200) {
+            await option.redis.del(`user:${request.user._id}`);
+        }
     });
 }

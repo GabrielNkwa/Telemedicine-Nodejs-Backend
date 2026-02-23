@@ -85,11 +85,6 @@ const userSchema = new mongoose.Schema({
         default: false
     },
 
-    onboarding_step: {
-        type: Number,
-        default: 0
-    },
-
     verification_token: {
         type: String,
         default: null,

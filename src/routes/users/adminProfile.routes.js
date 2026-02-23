@@ -1,7 +1,6 @@
 import * as adminProfileController from "../../controllers/userProfile/admin.controller.js"
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
-import checkAdminRole from "../../middleware/isAdmin.middleware.js"
-import superAdmin from "../../middleware/isAdmin.middleware.js"
+import checkAdminRole, { superAdmin } from "../../middleware/isAdmin.middleware.js"
 
 export default async function adminProfileRoutes(fastify, option) {
     const redis = option.redis;
@@ -17,9 +16,9 @@ export default async function adminProfileRoutes(fastify, option) {
 
     fastify.put("/admin/profile/create", { 
         preHandler: [fastify.authenticate, dataAccessLogger] 
-    }, adminProfileController.getAdminProfile);
+    }, adminProfileController.createAdminProfile);
 
-    fastify.put("/admin/profile/update", { 
+    fastify.put("/admin/profile/:user_id/update", { 
         preHandler: [ fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger ] 
     }, adminProfileController.updateAdminProfile)
 

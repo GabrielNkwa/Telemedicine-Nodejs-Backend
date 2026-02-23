@@ -3,7 +3,8 @@ import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 // Create admin profile
 export async function createAdminProfile(request, reply) {
   try {
-    const { user_id, admin_level, organization_id, permissions } = request.body;
+    const user_id = request.user._id;
+    const { admin_level, organization_id, permissions } = request.body;
 
     // Required field validation
     if (!user_id || !admin_level || !permissions) {
@@ -29,12 +30,7 @@ export async function createAdminProfile(request, reply) {
 export async function getAdminsProfile(request, reply) {
   try {
     const profiles = await AdminProfile.find();
-
-    if (!profiles || profiles.length === 0) {
-      return reply.code(404).send({ error: "Admins not found" });
-    }
-
-    return profiles;
+    return profiles ?? [];
   } catch (error) {
     request.log.error(error);
     return reply.code(500).send({ error: "Internal server error" });
@@ -62,13 +58,8 @@ export async function getAdminProfile(request, reply) {
 export async function updateAdminProfile(request, reply) {
   try {
     const { user_id } = request.params;
-    const userId = request.user._id;
 
     const allowedUpdates = ["admin_level", "organization_id", "permissions"];
-
-    if (String(userId) !== String(user_id)) {
-      return reply.code(403).send({ error: "Access denied" });
-    }
 
     const updates = {};
     for (const key of allowedUpdates) {

@@ -111,7 +111,8 @@ export async function moderatorAdmin(request, reply) {
     
     const adminLevel = await AdminProfile.findOne({
       user_id: userId,
-      admin_level: "moderator"
+      admin_level: "moderator",
+      credentials_verified: true
     })
 
     if (!adminLevel) {
@@ -135,7 +136,8 @@ export async function orgAdmin(request, reply) {
     
     const adminLevel = await AdminProfile.findOne({
       user_id: userId,
-      admin_level: "org_admin"
+      admin_level: "org_admin",
+      credentials_verified: true
     })
 
     if (!adminLevel) {
@@ -159,7 +161,8 @@ export async function superAdmin(request, reply) {
     
     const adminLevel = await AdminProfile.findOne({
       user_id: userId,
-      admin_level: "super_admin"
+      admin_level: "super_admin",
+      credentials_verified: true
     })
 
     if (!adminLevel) {

@@ -41,7 +41,7 @@ export const register = async (request, reply) => {
       return reply.code(401).send({ error: "Email and password required" });
     }
 
-    const existingUser = await User.findOne({ $or: [{ email }, { phone_number }] });
+    const existingUser = await User.findOne({ email });
     
     // if (existingUser.is_email_verified === false) {
     //   return reply.code(400).send({ 
@@ -202,10 +202,18 @@ export const changePassword = async (request, reply) => {
 
     // request.user is set by fastify.authenticate
     const user = await User.findById(request.user._id);
+
     if (!user) {
       return reply.code(404).send({ error: "User not found" });
     }
 
+    // Block password changes for social logins 
+    if (user.auth_provider === "google" || user.auth_provider === "apple") { 
+      return reply.code(400).send({
+        message: `Password change not allowed. Please log in with your ${user.auth_provider} account.`
+      });
+    }
+    
     // Verify old password
     const valid = await request.server.bcrypt.compare(old_password, user.password_hash);
     if (!valid) {
@@ -243,6 +251,13 @@ export const forgotPassword = async (request, reply) => {
       return reply.code(404).send({ error: "User not found" });
     }
 
+    // Block password changes for social logins 
+    if (user.auth_provider === "google" || user.auth_provider === "apple") { 
+      return reply.code(400).send({
+        message: `Password not set for this user. Please log in with your ${user.auth_provider} account.`
+      });
+    }
+
     const now = new Date();
 
     // Reset counter if 24h passed
@@ -262,10 +277,6 @@ export const forgotPassword = async (request, reply) => {
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
-
-    console.log("================= TOKEN ===============")
-    console.log(token)
-    console.log("================= TOKEN ===============")
 
     // Save token in verification_token
     user.verification_token = token;
