@@ -34,12 +34,12 @@ export default async function userRoutes(fastify, option) {
   });
 
   // Auth Routes
-  fastify.post("/register", authController.register);
-  fastify.post("/login", authController.login);
-  fastify.post("/logout", { preHandler: fastify.authenticate }, authController.logoutUser);
-  fastify.post("/change-password", { preHandler: [fastify.authenticate, dataAccessLogger] }, authController.changePassword);
-  fastify.post("/forgot-password", {preHandler: [dataAccessLogger]}, authController.forgotPassword); 
-  fastify.post("/reset-password", {preHandler: [dataAccessLogger]}, authController.resetPassword);
+  fastify.post("/auth/register", authController.register);
+  fastify.post("/auth/login", authController.login);
+  fastify.post("/auth/logout", { preHandler: fastify.authenticate }, authController.logoutUser);
+  fastify.post("/auth/change-password", { preHandler: [fastify.authenticate, dataAccessLogger] }, authController.changePassword);
+  fastify.post("/auth/forgot-password", {preHandler: [dataAccessLogger]}, authController.forgotPassword); 
+  fastify.post("/auth/reset-password", {preHandler: [dataAccessLogger]}, authController.resetPassword);
 
   // User Role Routes
   fastify.post("/create-role", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, userRoleController.assignRole);
