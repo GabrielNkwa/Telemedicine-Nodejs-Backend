@@ -8,11 +8,11 @@ import jwt from "jsonwebtoken"
 import helmet from "@fastify/helmet"
 import { RateLimiterRedis } from "rate-limiter-flexible"; 
 import Redis from "ioredis";
+import fastifyCors from "@fastify/cors";
 
 import connectToDB from "./src/database/db.js";
 import config from './src/utils/config.js';
 import bcryptPlugin from './src/plugins/bcrypt.js';
-import googleOAuthPlugin from "./src/plugins/googleOAuth.js";
 
 import User from "./src/models/users/user.model.js";
 import AuditLog from './src/models/auditAndCompliance/auditLogs.model.js';
@@ -39,6 +39,7 @@ import medicationInventoryRoutes from './src/routes/presAndMeds/medicationsInv.r
 import prescriptionRoutes from './src/routes/presAndMeds/prescriptions.routes.js';
 import prescriptionItemRoutes from './src/routes/presAndMeds/presItem.routes.js'
 import sysSetAndConfigRoutes from './src/routes/systemConfiguration/systemSetAndConfig.routes.js';
+import googleAuthRoutes from './src/routes/users/google.routes.js';
 
 // import { initRealtimecomm } from './src/services'
 
@@ -55,7 +56,10 @@ await app.register(bcryptPlugin);
 await app.register(helmet, { contentSecurityPolicy: false });
 await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
 await app.register(fastifyCookie, { secret: process.env.JWT_SECRET, hook: "onRequest" });
-await app.register(googleOAuthPlugin);
+await app.register(fastifyCors, {
+  origin: process.env.FRONTEND_URL,
+  credentials: true,
+})
 
 // Rate Limiter setup 
 const rateLimiter = new RateLimiterRedis({
@@ -119,16 +123,7 @@ app.register(medicationInventoryRoutes, { prefix: "/api/v1", redis: redisClient 
 app.register(prescriptionRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(prescriptionItemRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(sysSetAndConfigRoutes, { prefix: "/api/v1", redis: redisClient })
-
-
-// Add request/response logging hooks
-app.addHook("onRequest", async (request, reply) => {
-  app.log.info({ method: request.method, url: request.url }, "Incoming request");
-});
-
-app.addHook("onResponse", async (request, reply) => {
-  app.log.info({ statusCode: reply.statusCode, url: request.url }, "Response sent");
-});
+app.register(googleAuthRoutes, { prefix: "/api/v1" })
 
 // Rate Limiter Hook against bots or DDoS attacks
 app.addHook("onRequest", async (request, reply) => {
