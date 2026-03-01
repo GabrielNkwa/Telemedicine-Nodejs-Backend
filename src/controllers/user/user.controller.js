@@ -283,6 +283,7 @@ export const forgotPassword = async (request, reply) => {
     user.sendForgotpaswordCount += 1;
     await user.save();
 
+    // frontend url not backend apis
     const verificationLink = `${process.env.APP_URL}/api/v1/reset-password?token=${token}`;
         
     // Load HTML template
