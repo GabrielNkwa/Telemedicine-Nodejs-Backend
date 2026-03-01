@@ -208,7 +208,7 @@ export const changePassword = async (request, reply) => {
     }
 
     // Block password changes for social logins 
-    if (user.auth_provider === "google" || user.auth_provider === "apple") { 
+    if (user.auth_provider !== "local") { 
       return reply.code(400).send({
         message: `Password change not allowed. Please log in with your ${user.auth_provider} account.`
       });
@@ -343,4 +343,103 @@ export const resetPassword = async (request, reply) => {
   }
 };
 
+export const suspendAccount = async (request, reply) => {
+  try {
+    const { userId } = request.params;
 
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return reply.code(404).send({ error: "User not found" });
+    }
+
+    user.account_status = "suspended";
+    user.updated_at = new Date();
+
+    await user.save();
+
+
+    const templatePath = path.resolve("src/templates/suspendUserAccount.html");
+    let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
+    
+    // Send email
+    await sendEmail({ 
+      to: user.email, 
+      subject: "Suspended Account", 
+      html: EmailHtmlTemplate
+    });
+
+    reply.code(200).send({ message: "Suspended account email sent successfully" });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+}
+
+export const deactivateAccount = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return reply.code(404).send({ error: "User not found" });
+    }
+
+    user.account_status = "deactivated";
+    user.updated_at = new Date();
+
+    await user.save();
+
+    // reactivation link
+    const reactivationLink = `${process.env.APP_URL}/api/v1/reactivate-account?user_id=${userId}`
+
+    const templatePath = path.resolve("src/templates/deactivatedAccount.html");
+    let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
+    
+    // Replace placeholder with actual link
+    EmailHtmlTemplate = EmailHtmlTemplate.replace("{{reactivationLink}}", verificationLink);
+    
+
+    // Send email
+    await sendEmail({ 
+      to: user.email, 
+      subject: "Deactivated Account", 
+      html: EmailHtmlTemplate
+    });
+
+    reply.code(200).send({ message: "Account deactivated successfully" });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+}
+
+export const reactivateAccount = async (request, reply) => {
+  try {
+    const { user_id } = request.params;
+
+    const user = await User.findById(user_id);
+
+    if (!user) {
+      return reply.code(404).send({ error: "User not found" });
+    }
+
+    if (user.account_status === "active") {
+      return reply.code(400).send({error: "User account is active"})
+    }
+
+    if (user.account_status === "suspended") {
+      return reply.code(400).send({error: "Account is currently suspended"})
+    }
+
+    user.account_status = "active";
+    user.updated_at = new Date();
+    await user.save();
+    
+    reply.code(200).send({ message: "Account reactivated successfully" });
+  } catch (error) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+}

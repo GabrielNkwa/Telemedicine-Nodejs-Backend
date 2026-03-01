@@ -5,6 +5,7 @@ import * as userRoleController from "../../controllers/user/userRole.controller.
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+import { orgAdmin, superAdmin } from "../../middleware/isAdmin.middleware.js";
 
 export default async function userRoutes(fastify, option) {
 
@@ -12,13 +13,18 @@ export default async function userRoutes(fastify, option) {
 
   // fastify.get("/users", {preHandler: dataAccessLogger}, authController.getUsers)
 
-  fastify.get("/get-user", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
+  fastify.get("/get-user", { 
+    preHandler: [
+      fastify.authenticate, 
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
     const cacheKey = `user:${request.user._id}`;
 
     // Try cache first
     const cachedUser = await redis.get(cacheKey);
     if (cachedUser) {
-      console.log("============================ CACHED USER ==============================");
+      console.log("============ CACHED USER =============");
       console.log(JSON.parse(cachedUser));
       return reply.code(200).send(JSON.parse(cachedUser));
     }
@@ -28,7 +34,7 @@ export default async function userRoutes(fastify, option) {
 
     // Cache for 5 minutes
     const set = await redis.set(cacheKey, JSON.stringify(user), "EX", 300);
-    console.log("============================ DB USER ==============================");
+    console.log("============= DB USER ============");
     console.log(set);
     return user;
   });
@@ -36,22 +42,81 @@ export default async function userRoutes(fastify, option) {
   // Auth Routes
   fastify.post("/auth/register", authController.register);
   fastify.post("/auth/login", authController.login);
-  fastify.post("/auth/logout", { preHandler: fastify.authenticate }, authController.logoutUser);
-  fastify.post("/auth/change-password", { preHandler: [fastify.authenticate, dataAccessLogger] }, authController.changePassword);
-  fastify.post("/auth/forgot-password", {preHandler: [dataAccessLogger]}, authController.forgotPassword); 
-  fastify.post("/auth/reset-password", {preHandler: [dataAccessLogger]}, authController.resetPassword);
+  fastify.post("/auth/logout", { 
+    preHandler: fastify.authenticate 
+  }, authController.logoutUser);
+
+  fastify.post("/auth/change-password", { 
+    preHandler: [
+      fastify.authenticate, 
+      dataAccessLogger
+    ] 
+  }, authController.changePassword);
+
+  fastify.post("/auth/forgot-password", {
+    preHandler: [
+      dataAccessLogger
+    ]
+  }, authController.forgotPassword); 
+
+  fastify.post("/auth/reset-password", {
+    preHandler: [
+      dataAccessLogger
+    ]
+  }, authController.resetPassword);
+  
+  // User Account Status Management 
+  fastify.put("/user/:user_id/suspend-account", { 
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile, 
+      checkAdminRole, 
+      orgAdmin || superAdmin, 
+      dataAccessLogger
+    ] 
+  }, authController.suspendAccount)
+
+  fastify.put("/user/deactivate-account", { 
+    preHandler: [
+      fastify.authenticate, 
+      dataAccessLogger
+    ] 
+  }, authController.deactivateAccount)
+
+  fastify.put("/user/:user_id/reactivate-account", {
+    preHandler: dataAccessLogger
+  }, authController.reactivateAccount)
 
   // User Role Routes
-  fastify.post("/create-role", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, userRoleController.assignRole);
-  
-  fastify.put("/update-role/:role_id", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, async (request, reply) => {
+  fastify.post("/create-role", { 
+    preHandler: 
+    [
+      fastify.authenticate, 
+      checkUserProfile, 
+      dataAccessLogger
+    ] 
+  }, userRoleController.assignRole);
+
+  fastify.put("/update-role/:role_id", {
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile, 
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
     const result = await userRoleController.updateRole(request, reply);
     // Invalidate cache
     await redis.del(`userRoles:${request.user._id}`);
     return result;
   });
-  
-  fastify.get("/get-user-role", { preHandler: [fastify.authenticate, checkUserProfile, dataAccessLogger] }, async (request, reply) => { 
+
+  fastify.get("/get-user-role", { 
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile, 
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => { 
     const cacheKey = `userRoles:${request.user._id}`; 
     // Try cache first 
     const cachedRoles = await redis.get(cacheKey); 
@@ -69,7 +134,15 @@ export default async function userRoutes(fastify, option) {
     return reply.code(200).send(roles);
   });
 
-  fastify.put("/roles/:role_id/approve", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger] }, async (request, reply) => {
+  fastify.put("/roles/:role_id/approve", { 
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile, 
+      checkAdminRole, 
+      orgAdmin || superAdmin,
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
     const result = await userRoleController.approveRole(request, reply);
     // Invalidate cache
     if (result?.role?.user_id) {
@@ -78,8 +151,30 @@ export default async function userRoutes(fastify, option) {
     return result;
   });
 
+  fastify.put("roles/:role_id/suspend", { 
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile, 
+      checkAdminRole, 
+      orgAdmin || superAdmin,
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
+    const result = await userRoleController.suspendRole(request, reply);
+    //invalidate cache
+    if (result?.role?.user_id) {
+      await redis.del(`userRoles:${result.role.user_id}`);
+    }
+    return result;
+  })
+
   // User Profile Routes
-  fastify.get("/get-profile/all", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
+  fastify.get("/get-profile/all", { 
+    preHandler: [
+      fastify.authenticate, 
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
    
     const queryKeys = Object.keys(request.query || {});
     const isSearch = queryKeys.includes("search");
@@ -112,7 +207,12 @@ export default async function userRoutes(fastify, option) {
     return profiles;
   })
 
-  fastify.get("/get-profile/:user_id", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
+  fastify.get("/get-profile/:user_id", { 
+    preHandler: [
+      fastify.authenticate, 
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
     const cacheKey = `userProfile:${request.params.user_id}`;
     // Try cache first
     const cachedProfile = await redis.get(cacheKey);
@@ -130,8 +230,12 @@ export default async function userRoutes(fastify, option) {
     return profile;
   });
 
-  fastify.put("/create-profile", { preHandler: [fastify.authenticate, dataAccessLogger] },
-    async (request, reply) => {
+  fastify.put("/create-profile", 
+    {
+      preHandler: [
+        fastify.authenticate,
+        dataAccessLogger] 
+    }, async (request, reply) => {
       await parseImageUpload(request)
       await redis.del(`userProfile:all`)
       await redis.del(`userProfile:doctor`);
@@ -147,7 +251,13 @@ export default async function userRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/update-profile", { preHandler: [fastify.authenticate, dataAccessLogger] }, async (request, reply) => {
+  fastify.put("/update-profile", { 
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile,
+      dataAccessLogger
+    ] 
+  }, async (request, reply) => {
     await parseImageUpload(request);
     const result = await userProfileController.updateProfile(request, reply);
     // Invalidate cache after update
@@ -164,6 +274,4 @@ export default async function userRoutes(fastify, option) {
     await redis.del(`userProfile:${request.user._id}`);
     return result;
   });
-  
-
 }

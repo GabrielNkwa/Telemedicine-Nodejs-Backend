@@ -4,10 +4,10 @@ import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 export async function createAdminProfile(request, reply) {
   try {
     const user_id = request.user._id;
-    const { admin_level, organization_id, permissions } = request.body;
+    const { organization_id, permissions } = request.body;
 
     // Required field validation
-    if (!user_id || !admin_level || !permissions) {
+    if (!user_id || !permissions) {
       return reply.code(400).send({ error: "Missing required fields" });
     }
 
@@ -59,7 +59,7 @@ export async function updateAdminProfile(request, reply) {
   try {
     const { user_id } = request.params;
 
-    const allowedUpdates = ["admin_level", "organization_id", "permissions"];
+    const allowedUpdates = ["organization_id", "permissions"];
 
     const updates = {};
     for (const key of allowedUpdates) {
@@ -89,11 +89,17 @@ export async function verifyAdminProfile(request, reply) {
 
     const { user_id } = request.params;
     const verified_by = request.user._id;
+    const { admin_level } = request.body;
+
+    if (!admin_level || user_id) {
+      return reply.code(400).send({ error: "Missing required fields" });
+    }
 
     const updatedProfile = await AdminProfile.findOneAndUpdate(
       { user_id },
       {
         credentials_verified: true,
+        admin_level: admin_level,
         verified_by,
         updated_at: Date.now(),
       },

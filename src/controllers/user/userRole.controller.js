@@ -93,6 +93,31 @@ export const getUserRoles = async (request, reply) => {
   }
 };
 
+export const suspendRole = async (request, reply) => {
+  try {
+    const { role_id } = request.params;
+
+    const role = await UserRole.findOneAndUpdate(
+      { role_id },
+      {
+        role_status: "suspended",
+        updated_at: new Date()
+      },
+      { new: true }
+    )
+
+    if (!role) {
+      return reply.code(404).send({error: "User role not found"})
+    }
+
+    return reply.send({ message: "Role suspended successfully", role });
+
+  } catch (error) {
+    console.error("Suspend role error:", err);
+    return reply.code(500).send({ error: "Internal Server Error" });
+  }
+}
+
 export const approveRole = async (request, reply) => {
   try {
     const { role_id } = request.params;

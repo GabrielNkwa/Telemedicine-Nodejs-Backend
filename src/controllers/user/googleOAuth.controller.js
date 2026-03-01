@@ -15,6 +15,7 @@ export async function googleAuth(request, reply) {
     }
 
     let user = await User.findOne({ email: userInfo.email });
+    const isNewUser = !user;
 
     if (user && user.auth_provider === "local") {
       return reply.code(401).send({ success: false, message: "Login with your email and password" });
@@ -50,7 +51,11 @@ export async function googleAuth(request, reply) {
         path: "/",
         maxAge: 60 * 60 * 24,
       })
-      .send({ success: true, message: user ? "Login successful" : "Signup successful", user });
+      .send({ 
+        success: true, 
+        message: isNewUser ? "Signup successful" : "Login successful", 
+        user
+      });
 
   } catch (error) {
     return reply.code(500).send({ success: false, message: `OAuth error: ${error.message}` });

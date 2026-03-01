@@ -7,15 +7,15 @@ export default async function adminProfileRoutes(fastify, option) {
 
     // Admin Profile Routes
     fastify.get("/admin/profile/:user_id", { 
-        preHandler: [fastify.authenticate, dataAccessLogger] 
+        preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger] 
     }, adminProfileController.getAdminProfile);
 
     fastify.get("/admin/profile/all", { 
-        preHandler: [fastify.authenticate, dataAccessLogger] 
+        preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger] 
     }, adminProfileController.getAdminsProfile);
 
     fastify.put("/admin/profile/create", { 
-        preHandler: [fastify.authenticate, dataAccessLogger] 
+        preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger] 
     }, adminProfileController.createAdminProfile);
 
     fastify.put("/admin/profile/:user_id/update", { 

@@ -6,7 +6,7 @@ export default async function smsRoutes(fastify, option) {
         preHandler: fastify.authenticate
     }, async (request, reply) => {
         await smsController.submitPhoneNumber(request, reply);
-        if (reply.statusCode === 200) {
+        if (reply.statusCode === 201) {
             await option.redis.del(`user:${request.user._id}`);
         }
     });
