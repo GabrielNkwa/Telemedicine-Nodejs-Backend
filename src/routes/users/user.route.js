@@ -5,7 +5,7 @@ import * as userRoleController from "../../controllers/user/userRole.controller.
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
-import { orgAdmin, superAdmin } from "../../middleware/isAdmin.middleware.js";
+import { orgAdmin, superAdmin, isOrgAdminOrSuperAdmin } from "../../middleware/isAdmin.middleware.js";
 
 export default async function userRoutes(fastify, option) {
 
@@ -71,7 +71,7 @@ export default async function userRoutes(fastify, option) {
       fastify.authenticate, 
       checkUserProfile, 
       checkAdminRole, 
-      orgAdmin || superAdmin, 
+      isOrgAdminOrSuperAdmin, 
       dataAccessLogger
     ] 
   }, authController.suspendAccount)
@@ -83,7 +83,7 @@ export default async function userRoutes(fastify, option) {
     ] 
   }, authController.deactivateAccount)
 
-  fastify.put("/user/:user_id/reactivate-account", {
+  fastify.put("/user/reactivate-account", {
     preHandler: dataAccessLogger
   }, authController.reactivateAccount)
 
@@ -139,7 +139,7 @@ export default async function userRoutes(fastify, option) {
       fastify.authenticate, 
       checkUserProfile, 
       checkAdminRole, 
-      orgAdmin || superAdmin,
+      isOrgAdminOrSuperAdmin,
       dataAccessLogger
     ] 
   }, async (request, reply) => {
@@ -151,12 +151,12 @@ export default async function userRoutes(fastify, option) {
     return result;
   });
 
-  fastify.put("roles/:role_id/suspend", { 
+  fastify.put("/roles/:role_id/suspend", { 
     preHandler: [
       fastify.authenticate, 
       checkUserProfile, 
       checkAdminRole, 
-      orgAdmin || superAdmin,
+      isOrgAdminOrSuperAdmin,
       dataAccessLogger
     ] 
   }, async (request, reply) => {

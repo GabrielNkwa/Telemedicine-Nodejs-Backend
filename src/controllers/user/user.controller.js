@@ -353,6 +353,10 @@ export const suspendAccount = async (request, reply) => {
       return reply.code(404).send({ error: "User not found" });
     }
 
+    if (user.account_status === "suspended") {
+      return reply.code(400).send({ error: "Account is already suspended" });
+    }
+
     user.account_status = "suspended";
     user.updated_at = new Date();
 
@@ -391,14 +395,24 @@ export const deactivateAccount = async (request, reply) => {
 
     await user.save();
 
+    // Generate reactivation token
+    const token = jwt.sign(
+      { user_id: userId.toString() },
+      process.env.JWT_SECRET,
+      { expiresIn: "1d" }
+    );
+
+    user.reactivation_token = token;
+    await user.save()
+
     // reactivation link
-    const reactivationLink = `${process.env.APP_URL}/api/v1/reactivate-account?user_id=${userId}`
+    const reactivationLink = `${process.env.APP_URL}/api/v1/reactivate-account?token=${token}`
 
     const templatePath = path.resolve("src/templates/deactivatedAccount.html");
     let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
     
     // Replace placeholder with actual link
-    EmailHtmlTemplate = EmailHtmlTemplate.replace("{{reactivationLink}}", verificationLink);
+    EmailHtmlTemplate = EmailHtmlTemplate.replace("{{reactivationLink}}", reactivationLink);
     
 
     // Send email
@@ -417,9 +431,12 @@ export const deactivateAccount = async (request, reply) => {
 
 export const reactivateAccount = async (request, reply) => {
   try {
-    const { user_id } = request.params;
+    const { token } = request.query;
 
-    const user = await User.findById(user_id);
+    if (!token) return reply.code(400).send({ error: "Token required" });
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.user_id);
 
     if (!user) {
       return reply.code(404).send({ error: "User not found" });
@@ -433,12 +450,17 @@ export const reactivateAccount = async (request, reply) => {
       return reply.code(400).send({error: "Account is currently suspended"})
     }
 
+    if (user.reactivation_token !== token) {
+      return reply.code(400).send({ error: "Token already used or invalid" });
+    }
+
     user.account_status = "active";
+    user.reactivation_token = null;
     user.updated_at = new Date();
     await user.save();
     
     reply.code(200).send({ message: "Account reactivated successfully" });
-  } catch (error) {
+  } catch (err) {
     console.error(err);
     reply.code(500).send({ error: "Internal Server Error" });
   }

@@ -43,7 +43,6 @@ export async function googleAuth(request, reply) {
     // Issue JWT
     const token = request.server.jwt.sign({ user_id: user._id.toString(), email: user.email });
 
-    console.log("OAuth token: ", token)
     reply
       .setCookie("token", token, {
         httpOnly: true,

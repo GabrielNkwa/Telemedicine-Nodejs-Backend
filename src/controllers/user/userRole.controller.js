@@ -11,15 +11,16 @@ export const assignRole = async (request, reply) => {
       return reply.code(403).send({error: "Admin role cannot be self-assigned"})
     }
 
-    const existingRole = await UserRole.findOne({ user_id: userId, role_type });
-    if (existingRole)
-      return reply.code(409).send({ error: 'Role already assigned or pending' });
+    const existingRole = await UserRole.findById({ userId });
+    if (existingRole) {
+      return reply.code(409).send({ error: 'Role already assigned' });
+    }
 
     const role = await UserRole.create({
       user_id: userId,
       role_type,
       organization_id,
-      role_status: 'pending_approval',
+      role_status: 'active',
     });
 
     reply.code(201).send({ message: 'Role request submitted', role });

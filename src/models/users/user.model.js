@@ -107,6 +107,12 @@ const userSchema = new mongoose.Schema({
 
     sendForgotpaswordCountResetAt: { 
         type: Date 
+    },
+
+    reactivation_token: {
+        type: String,
+        default: null,
+        index: true
     }
 
 
@@ -127,6 +133,9 @@ userSchema.set("toJSON", {
     delete ret.resendVerificationResetAt;
     delete ret.sendForgotpaswordCount;
     delete ret.sendForgotpaswordCountResetAt;
+    delete ret.googleId;
+    delete ret.auth_provider;
+    delete ret.reactivation_token;
     return ret;
   }
 });

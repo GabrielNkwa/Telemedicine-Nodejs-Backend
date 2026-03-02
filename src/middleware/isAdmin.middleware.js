@@ -181,3 +181,27 @@ export async function superAdmin(request, reply) {
   }
 }
 
+export async function isOrgAdminOrSuperAdmin(request, reply) {
+  try {const userId = request.user._id; // comes from fastify.authenticate
+    
+    const adminLevel = await AdminProfile.findOne({
+      _id: userId,
+      admin_level: { $in: ["org_admin", "super_admin"] },
+      credentials_verified: true
+    })
+
+    if (!adminLevel) {
+      return reply.code(403).send({
+        success: false,
+        message: "Access denied. Admin role required."
+      });
+    }
+
+    // allow request to continue
+  } catch (err) {
+    return reply.code(500).send({
+      success: false,
+      error: "Error checking admin level: " + err.message
+    });
+  }
+}
