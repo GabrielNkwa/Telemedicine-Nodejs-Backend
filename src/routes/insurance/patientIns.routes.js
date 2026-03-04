@@ -44,7 +44,7 @@ async function patientInsuranceRoutes(fastify, options) {
     fastify.get("/insurance/patient/:patientId", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
-        const cacheKey = `insurance:${request.parmas.patientId}:patient`
+        const cacheKey = `insurance:${request.params.patientId}:patient`
         // try cache first
         const cachedPatientInsurance = await redis.get(cacheKey)
         if (cachedPatientInsurance) {

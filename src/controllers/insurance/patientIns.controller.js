@@ -3,6 +3,7 @@ import UserRole from "../../models/users/userRole.model.js";
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import cloudinary from "cloudinary";
+import fs from "fs"
 
 export const createInsurance = async (request, reply) => {
     try {
@@ -25,13 +26,35 @@ export const createInsurance = async (request, reply) => {
             request.body.group_number = await request.server.bcrypt.hash(request.body.group_number);
         }
 
+        const {
+            patient_id,
+            insurance_provider_id,
+            policy_holder_name,
+            policy_holder_relationship,
+            policy_number,
+            group_number,
+            policy_start_date,
+            policy_end_date,
+            is_primary,
+            copay_amount,
+            deductible_amount,
+            deductible_met_amount,
+            out_of_pocket_max,
+            out_of_pocket_spent,
+            coverage_details
+        } = request.body;
+
+
         let insurance_card_front_url = { url: "", publicId: "" };
         let insurance_card_back_url = { url: "", publicId: "" };
 
         if (request.file) {
             const { url, publicId } = await uploadToCloudinary(request.file.path);
-            insurance_card_front_url = { url, publicId };
-            insurance_card_back_url = { url, publicId };
+            if (request.file.fieldname === "insurance_card_front_url") {
+                insurance_card_front_url = { url, publicId };
+            } else if (request.file.fieldname === "insurance_card_back_url") {
+                insurance_card_back_url = { url, publicId };
+            }
         }
 
         const patientInsuranceData = {
@@ -82,7 +105,7 @@ export const getPatientInsurance = async (request, reply) => {
         }
 
         if (role.role_type === "patient") {
-            if (userId !== patientId) {
+            if (userId.toString() !== patientId.toString()) {
                 return reply.code(403).send({ error: "Unauthorized" })
             }
 
@@ -139,7 +162,7 @@ export const updateInsurance = async (request, reply) => {
             request.body.group_number = await request.server.bcrypt.hash(request.body.group_number);
         }
 
-        const existingPatientInsurance = await PatientInsurance.findOne(request.params.id)
+        const existingPatientInsurance = await PatientInsurance.findById(request.params.id)
 
         if (!existingPatientInsurance) {
           return reply.code(404).send({ success: false, message: "Profile not found" });
