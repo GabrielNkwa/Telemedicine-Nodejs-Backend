@@ -3,6 +3,7 @@ import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import { isOrgAdminOrSuperAdmin, superAdmin } from "../../middleware/isAdmin.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
+import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 
 async function patientInsuranceRoutes(fastify, options) {
     const redis = options.redis;
@@ -34,6 +35,7 @@ async function patientInsuranceRoutes(fastify, options) {
             }
         }
     }, async (request, reply) => {
+        await parseImageUpload(request);
         await redis.del(`insurance:${request.user._id}:patient`)
         return PatientInsController.createInsurance(request, reply)
     });
@@ -42,7 +44,7 @@ async function patientInsuranceRoutes(fastify, options) {
     fastify.get("/insurance/patient/:patientId", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, async (request, reply) => {
-        const cacheKey = `insurance:${request.user._id}:patient`
+        const cacheKey = `insurance:${request.parmas.patientId}:patient`
         // try cache first
         const cachedPatientInsurance = await redis.get(cacheKey)
         if (cachedPatientInsurance) {
@@ -53,7 +55,7 @@ async function patientInsuranceRoutes(fastify, options) {
 
         // otherwise fetch from DB
         const insurance = await PatientInsController.getPatientInsurance(request, reply)
-        if (!insurance) return;
+        if (reply.sent || !insurance) return;
         //cache for 1 hour
         await redis.set(cacheKey, JSON.stringify(insurance), "EX", 3600);
         console.log("============================ DB Patient insurance ==============================");
@@ -87,6 +89,7 @@ async function patientInsuranceRoutes(fastify, options) {
             }
         }
     }, async (request, reply) => {
+        await parseImageUpload(request);
         await redis.del(`insurance:${request.user._id}:patient`)
         return PatientInsController.updateInsurance(request, reply)
     });

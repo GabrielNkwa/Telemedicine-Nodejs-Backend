@@ -1,7 +1,8 @@
 import PatientInsurance from "../../models/insurance/patientIns.model.js"
 import UserRole from "../../models/users/userRole.model.js";
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
-
+import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
+import cloudinary from "cloudinary";
 
 export const createInsurance = async (request, reply) => {
     try {
@@ -24,12 +25,47 @@ export const createInsurance = async (request, reply) => {
             request.body.group_number = await request.server.bcrypt.hash(request.body.group_number);
         }
 
-        const insurance = new PatientInsurance(request.body);
+        let insurance_card_front_url = { url: "", publicId: "" };
+        let insurance_card_back_url = { url: "", publicId: "" };
+
+        if (request.file) {
+            const { url, publicId } = await uploadToCloudinary(request.file.path);
+            insurance_card_front_url = { url, publicId };
+            insurance_card_back_url = { url, publicId };
+        }
+
+        const patientInsuranceData = {
+            patient_id,
+            insurance_provider_id,
+            policy_holder_name,
+            policy_holder_relationship,
+            policy_number,
+            group_number,
+            policy_start_date,
+            policy_end_date,
+            is_primary,
+            copay_amount,
+            deductible_amount,
+            deductible_met_amount,
+            out_of_pocket_max,
+            out_of_pocket_spent,
+            coverage_details,
+            insurance_card_front_url,
+            insurance_card_back_url
+        };
+
+        const insurance = new PatientInsurance(patientInsuranceData);
         await insurance.save();
+
+        if (request.file) {
+            fs.unlinkSync(request.file.path);
+        }
+
         return reply.code(201).send(insurance);
 
     } catch (err) {
-        return reply.code(500).send({ error: "Server error", details: err.message });
+        console.log("Create insurance error", err.message)
+        return reply.code(500).send({ error: "Server error"});
     }
 };
 
@@ -38,14 +74,19 @@ export const createInsurance = async (request, reply) => {
 export const getPatientInsurance = async (request, reply) => {
     try {
         const userId = request.user._id;
+        const { patientId } = request.params; 
         const role = await UserRole.findOne({user_d: userId});
 
         if (!role || (role.role_type !== "patient" && role.role_type !== "admin")) {
-            return reply.code().send({ error: "Patient or amdin role required" })
+            return reply.code(403).send({ error: "Patient or amdin role required" })
         }
 
         if (role.role_type === "patient") {
-            const patient = await PatientInsurance.findOne({ patient_id: userId });
+            if (userId !== patientId) {
+                return reply.code(403).send({ error: "Unauthorized" })
+            }
+
+            const patient = await PatientInsurance.findOne({ patient_id: patientId });
 
             if (!patient) {
                 return reply.code(403).send({ error: "Unauthorized" })
@@ -72,7 +113,8 @@ export const getPatientInsurance = async (request, reply) => {
             .populate("patient_id");
         return insurance;
     } catch (err) {
-        return reply.code(500).send({ error: "Server error", details: err.message });
+        console.log("Get patient insurance error", err.message)
+        return reply.code(500).send({ error: "Server error"});
     }
 };
 
@@ -97,6 +139,44 @@ export const updateInsurance = async (request, reply) => {
             request.body.group_number = await request.server.bcrypt.hash(request.body.group_number);
         }
 
+        const existingPatientInsurance = await PatientInsurance.findOne(request.params.id)
+
+        if (!existingPatientInsurance) {
+          return reply.code(404).send({ success: false, message: "Profile not found" });
+        }
+
+        // handle file upload
+        if (request.file) {
+            // delete old image from Cloudinary if exists
+            if (existingPatientInsurance.insurance_card_front_url?.publicId) {
+                try {
+                    await cloudinary.v2.uploader.destroy(existingPatientInsurance.insurance_card_front_url.publicId);
+                    console.log("🗑 Deleted old Cloudinary image:", existingPatientInsurance.insurance_card_front_url.publicId);
+                } catch (err) {
+                    console.error("⚠️ Failed to delete old Cloudinary image:", err);
+                }
+            }
+
+            if (existingPatientInsurance.insurance_card_back_url?.publicId) {
+                try {
+                    await cloudinary.v2.uploader.destroy(existingPatientInsurance.insurance_card_back_url.publicId);
+                    console.log("🗑 Deleted old Cloudinary image:", existingPatientInsurance.insurance_card_back_url.publicId);
+                } catch (err) {
+                    console.error("⚠️ Failed to delete old Cloudinary image:", err);
+                }
+            }
+        
+            // upload new image
+            const { url, publicId } = await uploadToCloudinary(request.file.path);
+            request.body.insurance_card_front_url = { url, publicId };
+            request.body.insurance_card_back_url = { url, publicId };
+        
+            // remove temp file
+            if (request.file && request.file.path) {
+                fs.unlinkSync(request.file.path);
+            }
+        }
+
         const insurance = await PatientInsurance.findByIdAndUpdate(
             request.params.id,
             request.body,
@@ -107,7 +187,8 @@ export const updateInsurance = async (request, reply) => {
         return reply.send(insurance);
 
     } catch (err) {
-        return reply.code(500).send({ error: "Server error", details: err.message });
+        console.log("Update patient insurance error", err.message)
+        return reply.code(500).send({ error: "Server error"});
     }
 };
 
@@ -115,6 +196,7 @@ export const updateInsurance = async (request, reply) => {
 // Delete insurance
 export const deleteInsurance = async (request, reply) => {
     try {
+        const userId = request.user._id;
         const admin = await AdminProfile.findOne({ user_id: userId })
         if (!admin) {
             return reply.code(403).send({ error: "Admin profile required" })
@@ -127,6 +209,7 @@ export const deleteInsurance = async (request, reply) => {
         if (!insurance) return reply.code(404).send({ error: "Not found" });
         return reply.send({ message: "Deleted successfully" });
     } catch (err) {
-        return reply.code(500).send({ error: "Server error", details: err.message });
+        console.log("Delete patient insurance error", err.message)
+        return reply.code(500).send({ error: "Server error"});
     }
 };

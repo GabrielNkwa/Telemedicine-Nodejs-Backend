@@ -123,7 +123,7 @@ app.register(prescriptionRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(prescriptionItemRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(sysSetAndConfigRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(googleAuthRoutes, { prefix: "/api/v1" })
-app.register(patientInsuranceRoutes, { prefix: "/api/v1" })
+app.register(patientInsuranceRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Rate Limiter Hook against bots or DDoS attacks
 app.addHook("onRequest", async (request, reply) => {
