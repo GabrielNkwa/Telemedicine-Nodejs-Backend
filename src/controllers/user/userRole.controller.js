@@ -113,7 +113,7 @@ export const suspendRole = async (request, reply) => {
 
     return reply.send({ message: "Role suspended successfully", role });
 
-  } catch (error) {
+  } catch (err) {
     console.error("Suspend role error:", err);
     return reply.code(500).send({ error: "Internal Server Error" });
   }

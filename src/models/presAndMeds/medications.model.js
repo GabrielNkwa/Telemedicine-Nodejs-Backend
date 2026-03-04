@@ -120,9 +120,8 @@ const medicationSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-medicationSchema.pre("save", function(next) {
+medicationSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 const Medication = mongoose.model("Medication", medicationSchema);

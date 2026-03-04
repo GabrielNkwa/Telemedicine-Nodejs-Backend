@@ -137,9 +137,8 @@ const postSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-postSchema.pre("save", function(next) {
+postSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 // Indexes

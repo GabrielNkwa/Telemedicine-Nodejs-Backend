@@ -148,9 +148,8 @@ const paymentSchema = new mongoose.Schema({
 }, { timestamps: false });
 
 // Middleware to auto-update `updated_at`
-paymentSchema.pre("save", function(next) {
+paymentSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 // Indexes

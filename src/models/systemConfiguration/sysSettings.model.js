@@ -61,9 +61,8 @@ const systemSettingSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit updated_at field
 
 // Middleware to auto-update `updated_at`
-systemSettingSchema.pre("save", function(next) {
+systemSettingSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 const SystemSetting = mongoose.model("SystemSetting", systemSettingSchema);

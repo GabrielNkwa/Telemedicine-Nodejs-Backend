@@ -61,9 +61,8 @@ const adminProfileSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-adminProfileSchema.pre("save", function(next) {
+adminProfileSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 const AdminProfile = mongoose.model("AdminProfile", adminProfileSchema);

@@ -109,9 +109,8 @@ const deliverySchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-deliverySchema.pre("save", function(next) {
+deliverySchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 // Indexes

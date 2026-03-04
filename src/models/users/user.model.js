@@ -119,7 +119,7 @@ const userSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-userSchema.pre("save", function(next) {
+userSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 

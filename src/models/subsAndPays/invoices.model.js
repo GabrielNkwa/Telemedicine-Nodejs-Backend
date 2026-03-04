@@ -106,9 +106,8 @@ const invoiceSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-invoiceSchema.pre("save", function(next) {
+invoiceSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 // Indexes

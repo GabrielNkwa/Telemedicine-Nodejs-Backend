@@ -105,9 +105,8 @@ const medicationInventorySchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-medicationInventorySchema.pre("save", function(next) {
+medicationInventorySchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 const MedicationInventory = mongoose.model("MedicationInventory", medicationInventorySchema);

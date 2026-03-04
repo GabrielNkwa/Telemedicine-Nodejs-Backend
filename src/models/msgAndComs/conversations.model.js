@@ -55,9 +55,8 @@ const conversationSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-conversationSchema.pre("save", function(next) {
+conversationSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 // Indexes

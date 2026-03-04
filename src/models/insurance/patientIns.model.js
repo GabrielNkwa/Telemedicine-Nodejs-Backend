@@ -95,13 +95,25 @@ const patientInsuranceSchema = new mongoose.Schema({
     },
 
     insurance_card_front_url: {
-        type: String,
-        default: null
+        url: { 
+            type: String, 
+            default: "", 
+        }, 
+        publicId: { 
+            type: String, 
+            default: "",  
+        }
     },
 
     insurance_card_back_url: {
-        type: String,
-        default: null
+        url: { 
+            type: String, 
+            default: "", 
+        }, 
+        publicId: { 
+            type: String, 
+            default: "",  
+        }
     },
 
     is_verified: {
@@ -128,16 +140,10 @@ const patientInsuranceSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-patientInsuranceSchema.pre("save", function(next) {
+patientInsuranceSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
-// Indexes
-patientInsuranceSchema.index({ patient_id: 1 });
-patientInsuranceSchema.index({ insurance_provider_id: 1 });
-patientInsuranceSchema.index({ is_primary: 1 });
-patientInsuranceSchema.index({ is_verified: 1 });
 
 const PatientInsurance = mongoose.model("PatientInsurance", patientInsuranceSchema);
 

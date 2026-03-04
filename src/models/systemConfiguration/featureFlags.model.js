@@ -61,9 +61,8 @@ const featureFlagSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-featureFlagSchema.pre("save", function(next) {
+featureFlagSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 const FeatureFlag = mongoose.model("FeatureFlag", featureFlagSchema);

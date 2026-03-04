@@ -139,9 +139,8 @@ const insuranceClaimSchema = new mongoose.Schema({
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
-insuranceClaimSchema.pre("save", function(next) {
+insuranceClaimSchema.pre("save", function() {
     this.updated_at = Date.now();
-    next();
 });
 
 // Indexes
