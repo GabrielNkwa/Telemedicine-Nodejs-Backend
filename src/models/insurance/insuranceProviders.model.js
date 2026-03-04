@@ -76,11 +76,6 @@ insuranceProviderSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
-// Indexes
-insuranceProviderSchema.index({ provider_code: 1 }, { unique: true });
-insuranceProviderSchema.index({ country: 1 });
-insuranceProviderSchema.index({ is_active: 1 });
-
 const InsuranceProvider = mongoose.model("InsuranceProvider", insuranceProviderSchema);
 
 export default InsuranceProvider;

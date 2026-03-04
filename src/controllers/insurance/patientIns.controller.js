@@ -4,6 +4,7 @@ import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import cloudinary from "cloudinary";
 import fs from "fs"
+import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
 
 export const createInsurance = async (request, reply) => {
     try {
@@ -49,6 +50,12 @@ export const createInsurance = async (request, reply) => {
         let insurance_card_back_url = { url: "", publicId: "" };
 
         if (request.file) {
+            const allowedFields = new Set(["insurance_card_front_url", "insurance_card_back_url"]);
+            if (!allowedFields.has(request.file.fieldname)) {
+                if (request.file.path) fs.unlinkSync(request.file.path);
+                return reply.code(400).send({ error: "Invalid insurance card field name" });
+            }
+
             const { url, publicId } = await uploadToCloudinary(request.file.path);
             if (request.file.fieldname === "insurance_card_front_url") {
                 insurance_card_front_url = { url, publicId };
@@ -105,7 +112,13 @@ export const getPatientInsurance = async (request, reply) => {
         }
 
         if (role.role_type === "patient") {
-            if (userId.toString() !== patientId.toString()) {
+            const patientProfile = await PatientProfile.findOne({ user_id: userId })
+
+            if (!patientProfile) {
+                return reply.code(404).send({error: "Patient profile not found"})
+            }
+
+            if (patientProfile._id.toString() !== patientId.toString()) {
                 return reply.code(403).send({ error: "Unauthorized" })
             }
 
@@ -171,19 +184,16 @@ export const updateInsurance = async (request, reply) => {
         // handle file upload
         if (request.file) {
             // delete old image from Cloudinary if exists
-            if (existingPatientInsurance.insurance_card_front_url?.publicId) {
-                try {
-                    await cloudinary.v2.uploader.destroy(existingPatientInsurance.insurance_card_front_url.publicId);
-                    console.log("🗑 Deleted old Cloudinary image:", existingPatientInsurance.insurance_card_front_url.publicId);
-                } catch (err) {
-                    console.error("⚠️ Failed to delete old Cloudinary image:", err);
-                }
+            const field = request.file.fieldname;
+            if (!["insurance_card_front_url", "insurance_card_back_url"].includes(field)) {
+                return reply.code(400).send({ error: "Invalid insurance card field name" });
             }
 
-            if (existingPatientInsurance.insurance_card_back_url?.publicId) {
+            const existingPublicId = existingPatientInsurance[field]?.publicId;
+            if (existingPublicId) {
                 try {
-                    await cloudinary.v2.uploader.destroy(existingPatientInsurance.insurance_card_back_url.publicId);
-                    console.log("🗑 Deleted old Cloudinary image:", existingPatientInsurance.insurance_card_back_url.publicId);
+                    await cloudinary.v2.uploader.destroy(existingPublicId);
+                    console.log("🗑 Deleted old Cloudinary image:", existingPublicId);
                 } catch (err) {
                     console.error("⚠️ Failed to delete old Cloudinary image:", err);
                 }
@@ -191,8 +201,7 @@ export const updateInsurance = async (request, reply) => {
         
             // upload new image
             const { url, publicId } = await uploadToCloudinary(request.file.path);
-            request.body.insurance_card_front_url = { url, publicId };
-            request.body.insurance_card_back_url = { url, publicId };
+            request.body[field] = { url, publicId };
         
             // remove temp file
             if (request.file && request.file.path) {

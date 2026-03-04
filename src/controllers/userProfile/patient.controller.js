@@ -10,7 +10,35 @@ export async function createPatientProfile(request, reply) {
             return reply.code(400).send({ error: "user_id is required" });
         }
 
-        const newProfile = new PatientProfile(request.body);
+        // Whitelist allowed fields
+        const allowedFields = [
+            "user_id",
+            "blood_group",
+            "height_cm",
+            "weight_kg",
+            "emergency_contact_name",
+            "emergency_contact_phone",
+            "emergency_contact_relationship",
+            "insurance_provider",
+            "insurance_policy_number",
+            "insurance_group_number",
+            "preferred_pharmacy_id",
+            "primary_doctor_id",
+            "allergies",
+            "chronic_conditions",
+            "current_medications",
+            "medical_history_summary",
+            "family_medical_history"
+        ];
+
+        const profileData = {};
+        for (const field of allowedFields) {
+            if (request.body[field] !== undefined) {
+                profileData[field] = request.body[field];
+            }
+        }
+
+        const newProfile = new PatientProfile(profileData);
         const savedProfile = await newProfile.save();
 
         return reply.code(201).send(savedProfile);
@@ -19,6 +47,7 @@ export async function createPatientProfile(request, reply) {
         return reply.code(500).send({ error: "Internal server error" });
     }
 }
+
 
 // Get patient profile by user_id
 export async function getPatientProfile(request, reply) {

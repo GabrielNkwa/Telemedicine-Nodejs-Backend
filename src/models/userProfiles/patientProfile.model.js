@@ -52,9 +52,10 @@ const patientProfileSchema = new mongoose.Schema({
     },
 
     insurance_provider: {
-        type: String,
-        maxlength: 200,
-        default: null
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "InsuranceProvider",
+        default: null,
+        index: true
     },
 
     insurance_policy_number: {
