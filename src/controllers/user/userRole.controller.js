@@ -1,4 +1,5 @@
 import UserRole from '../../models/users/userRole.model.js';
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 export const assignRole = async (request, reply) => {
   try {
@@ -96,6 +97,17 @@ export const getUserRoles = async (request, reply) => {
 
 export const suspendRole = async (request, reply) => {
   try {
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("suspend_user_role")) {
+        return reply.code(403).send({ error: "You are not authorized to suspend users role." });
+    }
+
     const { role_id } = request.params;
 
     const role = await UserRole.findOneAndUpdate(
@@ -121,15 +133,25 @@ export const suspendRole = async (request, reply) => {
 
 export const approveRole = async (request, reply) => {
   try {
-    const { role_id } = request.params;
-    const userId = request.user._id; // authenticated user
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
 
+    if (!admin.permissions.includes("approve_user_role")) {
+        return reply.code(403).send({ error: "You are not authorized to approve users role." });
+    }
+
+    const { role_id } = request.params;
+    
     // Look up the user's roles in the database
     const userRoles = await UserRole.find({ user_id: userId });
 
     // Check if any of the roles is super_admin
-    const hasSuperAdmin = userRoles.some(role => role.role_type === "admin");
-    if (!hasSuperAdmin) {
+    const isAdmin = userRoles.some(role => role.role_type === "admin");
+    if (!isAdmin) {
       return reply.code(403).send({ error: "admin required" });
     }
 

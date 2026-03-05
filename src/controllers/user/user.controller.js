@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken"
 import { sendEmail } from '../../utils/email.js';
 import fs from "fs"; 
 import path from "path";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 export const getUsers = async (request, reply) => {
   const users = await User.find()
@@ -345,6 +346,17 @@ export const resetPassword = async (request, reply) => {
 
 export const suspendAccount = async (request, reply) => {
   try {
+    const AdminUserId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: AdminUserId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("suspend_users_account")) {
+        return reply.code(403).send({ error: "You are not authorized to suspend users account." });
+    }
+
     const { userId } = request.params;
 
     const user = await User.findById(userId);
@@ -399,7 +411,7 @@ export const deactivateAccount = async (request, reply) => {
     const token = jwt.sign(
       { user_id: userId.toString() },
       process.env.JWT_SECRET,
-      { expiresIn: "1d" }
+      { expiresIn: "7d" }
     );
 
     user.reactivation_token = token;

@@ -29,6 +29,17 @@ export async function createAdminProfile(request, reply) {
 // Get all verified admin profiles
 export async function getAdminsProfile(request, reply) {
   try {
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("view_admin_profile")) {
+        return reply.code(403).send({ error: "You are not authorized to view admins profile." });
+    }
+
     const profiles = await AdminProfile.find();
     return profiles ?? [];
   } catch (error) {
@@ -40,6 +51,17 @@ export async function getAdminsProfile(request, reply) {
 // Get admin profile by user_id
 export async function getAdminProfile(request, reply) {
   try {
+    const adminUserId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: adminUserId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("view_admin_profile")) {
+        return reply.code(403).send({ error: "You are not authorized to view admins profile." });
+    }
+
     const { userId } = request.params;
     const profile = await AdminProfile.findOne({ user_id: userId });
 
@@ -86,9 +108,19 @@ export async function updateAdminProfile(request, reply) {
 // Verify admin credentials (restricted to super_admins)
 export async function verifyAdminProfile(request, reply) {
   try {
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("verify_admin_profile")) {
+        return reply.code(403).send({ error: "You are not authorized to verify admins profile." });
+    }
 
     const { user_id } = request.params;
-    const verified_by = request.user._id;
+    const verified_by = userId;
     const { admin_level } = request.body;
 
     if (!admin_level || user_id) {
@@ -119,18 +151,23 @@ export async function verifyAdminProfile(request, reply) {
 
 export const updatePermissions = async (request, reply) => {
   try {
-    const userRoles = request.user.roles || [];
-    if (!userRoles.includes('super_admin')) return reply.code(403).send({ error: 'Super admin required' });
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("update_admin_permissions")) {
+        return reply.code(403).send({ error: "You are not authorized to update admins permissions." });
+    }
 
     const { admin_profile_id } = request.params;
     const { permissions } = request.body;
 
-    if (!Array.isArray(permissions))
-      return reply.code(400).send({ error: 'permissions must be an array' });
-
     const profile = await AdminProfile.findOneAndUpdate(
       { admin_profile_id },
-      { $set: { permissions } },
+      { $addToSet: { permissions: { $each: permissions } } },
       { new: true }
     );
 
@@ -139,5 +176,39 @@ export const updatePermissions = async (request, reply) => {
   } catch (err) {
     console.error(err);
     reply.code(500).send({ error: 'Internal Server Error' });
+  }
+};
+
+export const removePermissions = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+      return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("remove_admin_permissions")) {
+      return reply.code(403).send({ error: "You are not authorized to remove admins permissions." });
+    }
+
+    const { admin_profile_id } = request.params;
+    const { permissions } = request.body;
+
+    if (!Array.isArray(permissions)) {
+      return reply.code(400).send({ error: "permissions must be an array" });
+    }
+
+    const profile = await AdminProfile.findOneAndUpdate(
+      { admin_profile_id },
+      { $pullAll: { permissions } },   // ✅ remove one or many
+      { new: true }
+    );
+
+    if (!profile) return reply.code(404).send({ error: "Admin profile not found" });
+    reply.send({ message: "Permissions updated", adminProfile: profile });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
   }
 };

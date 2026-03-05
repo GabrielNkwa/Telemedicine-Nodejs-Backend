@@ -1,4 +1,5 @@
 import SocialWorkerProfile from "../../models/userProfiles/socialworkerProfile.model.js";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 // Create social worker profile
 export async function createSocialWorkerProfile(request, reply) {
@@ -119,8 +120,19 @@ export async function updateSocialWorkerProfile(request, reply) {
 // Verify social worker profile credentials (restricted to admins)
 export async function verifySocialWorkerProfile(request, reply) {
     try {
+        const userId = request.user._id;
+        const admin = await AdminProfile.findOne({ user_id: userId });
+        
+        if (!admin) {
+            return reply.code(403).send({ error: "Admin profile required" });
+        }
+
+        if (!admin.permissions.includes("verify_users_profile")) {
+            return reply.code(403).send({ error: "You are not authorized to verify users profile." });
+        }
+
         const { user_id } = request.params;
-        const verified_by = request.user._id;
+        const verified_by = userId;
 
         const updatedProfile = await SocialWorkerProfile.findOneAndUpdate(
         user_id,

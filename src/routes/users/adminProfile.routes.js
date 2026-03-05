@@ -26,8 +26,12 @@ export default async function adminProfileRoutes(fastify, option) {
         preHandler: [fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger ] 
     }, adminProfileController.verifyAdminProfile);
 
-    fastify.put("/admin/profile/:admin_profile_id/permissions", { 
+    fastify.put("/admin/profile/:admin_profile_id/permissions/add", { 
         preHandler: [fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger] 
     }, adminProfileController.updatePermissions)
+
+    fastify.put("/admin/profile/:admin_profile_id/permissions/remove", { 
+        preHandler: [fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger] 
+    }, adminProfileController.removePermissions)
 
 }

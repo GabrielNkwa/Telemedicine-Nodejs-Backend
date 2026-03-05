@@ -1,4 +1,5 @@
 import NurseProfile from "../../models/userProfiles/nurseProfile.model.js";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 // Create nurse profile
 export async function createNurseProfile(request, reply) {
@@ -113,8 +114,19 @@ export async function updateNurseProfile(request, reply) {
 // Verify nurse credentials (restricted to admins)
 export async function verifyNurseProfile(request, reply) {
     try {
+        const userId = request.user._id;
+        const admin = await AdminProfile.findOne({ user_id: userId });
+        
+        if (!admin) {
+            return reply.code(403).send({ error: "Admin profile required" });
+        }
+
+        if (!admin.permissions.includes("verify_users_profile")) {
+            return reply.code(403).send({ error: "You are not authorized to verify users profile." });
+        }
+
         const { user_id } = request.params;
-        const verified_by = request.user._id;
+        const verified_by = userId;
 
         const updatedProfile = await NurseProfile.findOneAndUpdate(
         {user_id},

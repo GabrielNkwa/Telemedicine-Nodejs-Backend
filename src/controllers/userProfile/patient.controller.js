@@ -48,13 +48,12 @@ export async function createPatientProfile(request, reply) {
     }
 }
 
-
 // Get patient profile by user_id
 export async function getPatientProfile(request, reply) {
     try {
         const { userId } = request.params;
         const profile = await PatientProfile.findOne({ user_id: userId })
-        .populate("primary_doctor_id preferred_pharmacy_id");
+        .populate("primary_doctor_id preferred_pharmacy_id insurance_provider");
 
         if (!profile) {
         return reply.code(404).send({ error: "Patient profile not found" });

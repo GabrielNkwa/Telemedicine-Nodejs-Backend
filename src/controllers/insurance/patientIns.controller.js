@@ -105,7 +105,7 @@ export const getPatientInsurance = async (request, reply) => {
     try {
         const userId = request.user._id;
         const { patientId } = request.params; 
-        const role = await UserRole.findOne({user_d: userId});
+        const role = await UserRole.findOne({user_id: userId});
 
         if (!role || (role.role_type !== "patient" && role.role_type !== "admin")) {
             return reply.code(403).send({ error: "Patient or amdin role required" })
@@ -186,6 +186,7 @@ export const updateInsurance = async (request, reply) => {
             // delete old image from Cloudinary if exists
             const field = request.file.fieldname;
             if (!["insurance_card_front_url", "insurance_card_back_url"].includes(field)) {
+                if (request.file.path) fs.unlinkSync(request.file.path);
                 return reply.code(400).send({ error: "Invalid insurance card field name" });
             }
 

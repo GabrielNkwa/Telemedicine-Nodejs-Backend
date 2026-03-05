@@ -1,4 +1,5 @@
 import CounselorProfile from "../../models/userProfiles/counselorProfile.model.js";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 // Create counselor profile
 export async function createCounselorProfile(request, reply) {
@@ -121,8 +122,19 @@ export async function updateCounselorProfile(request, reply) {
 // Verify counselor credentials (restricted to admins)
 export async function verifyCounselorProfile(request, reply) {
     try {
+        const userId = request.user._id;
+        const admin = await AdminProfile.findOne({ user_id: userId });
+        
+        if (!admin) {
+            return reply.code(403).send({ error: "Admin profile required" });
+        }
+
+        if (!admin.permissions.includes("verify_users_profile")) {
+            return reply.code(403).send({ error: "You are not authorized to verify users profile." });
+        }
+
         const { user_id } = request.params;
-        const verified_by = request.user._id;
+        const verified_by = userId;
 
         const updatedProfile = await CounselorProfile.findOneAndUpdate(
         {user_id},

@@ -30,6 +30,7 @@ import Organization from "../../models/organizations/organization.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js"
 import fs from "fs";
 import cloudinary from "cloudinary";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js"
 
 export const createOrganization = async (request, reply) => {
   try {
@@ -288,6 +289,15 @@ export const deleteOrganization = async (request, reply) => {
 export const verifyOrganization = async (request, reply) => {
   try {
     const orgId = request.params.id;
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("verify_organization")) {
+        return reply.code(403).send({ error: "You are not authorized verify organization." });
+    }
 
     const org = await Organization.findOne({ organization_id: orgId });
     if (!org) return reply.code(404).send({ error: "Organization not found" });

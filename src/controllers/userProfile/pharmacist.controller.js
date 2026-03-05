@@ -1,4 +1,5 @@
 import PharmacistProfile from "../../models/userProfiles/pharmacistProfile.model.js";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 // Create pharmacist profile
 export async function createPharmacistProfile(request, reply) {
@@ -113,8 +114,20 @@ export async function updatePharmacistProfile(request, reply) {
 // Verify pharmacist credentials (restricted to admins)
 export async function verifyPharmacistProfile(request, reply) {
     try {
+        
+        const userId = request.user._id;
+        const admin = await AdminProfile.findOne({ user_id: userId });
+        
+        if (!admin) {
+            return reply.code(403).send({ error: "Admin profile required" });
+        }
+
+        if (!admin.permissions.includes("verify_users_profile")) {
+            return reply.code(403).send({ error: "You are not authorized to verify users profile." });
+        }
+
         const { user_id } = request.params;
-        const verified_by = request.user._id;
+        const verified_by = userId;
 
         const updatedProfile = await PharmacistProfile.findOneAndUpdate(
         {user_id},

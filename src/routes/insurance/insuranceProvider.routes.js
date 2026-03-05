@@ -26,7 +26,9 @@ async function insuranceProviderRoutes(fastify, options) {
             }
         }
     }, async (request, reply) => {
-        await redis.del("insurance:providers:list");
+        if (!reply.sent && result) {
+            await redis.del("insurance:providers:list");
+        }
         return ProviderController.createProvider(request, reply);
     });
 

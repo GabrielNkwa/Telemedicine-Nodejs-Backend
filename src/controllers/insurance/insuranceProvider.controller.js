@@ -5,7 +5,9 @@ import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 export async function createProvider(request, reply) {
     try {
         const userId = request.user._id;
+        const { provider_code } = request.body;
         const admin = await AdminProfile.findOne({ user_id: userId });
+        
         if (!admin) {
             return reply.code(403).send({ error: "Admin profile required" });
         }
@@ -13,6 +15,13 @@ export async function createProvider(request, reply) {
         if (!admin.permissions.includes("create_insurance_provider")) {
             return reply.code(403).send({ error: "You are not authorized to create insurance providers." });
         }
+
+        const existingProvider = await InsuranceProvider.findOne({provider_code})
+        
+        if (existingProvider) {
+            return reply.code(409).send({ error: "Insurance provider with this code already exists" })
+        }
+
         const providerData = request.body;
         const newProvider = new InsuranceProvider(providerData);
         const savedProvider = await newProvider.save();
@@ -41,7 +50,11 @@ export async function getProvider(request, reply) {
 // LIST all Insurance Providers
 export async function listProviders(request, reply) {
     try {
-        const providers = await InsuranceProvider.find({ is_active: true });
+        const { page = 1, limit = 10 } = request.query;
+        const skip = (page - 1) * limit;
+        const providers = await InsuranceProvider.find({ is_active: true })
+            .skip(skip)
+            .limit(limit);
         return providers;
     } catch (error) {
         request.log.error(error);
@@ -95,7 +108,13 @@ export async function deleteProvider(request, reply) {
             return reply.code(403).send({ error: "You are not authorized to delete insurance providers." });
         }
         const { id } = request.params;
-        const deletedProvider = await InsuranceProvider.findByIdAndDelete(id);
+
+        const deletedProvider = await InsuranceProvider.findByIdAndUpdate(
+            id,
+            { is_active: false, updated_at: Date.now() },
+            { new: true }
+        );
+
         if (!deletedProvider) {
             return reply.code(404).send({ error: "Insurance provider not found" });
         }

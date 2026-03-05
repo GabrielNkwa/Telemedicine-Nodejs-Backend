@@ -1,6 +1,7 @@
 // controllers/systemSettingController.js
 import SystemSetting from "../../models/systemConfiguration/sysSettings.model.js";
 import UserRole from "../../models/users/userRole.model.js";
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
 const settingAllowedFields = [
     "setting_key",
@@ -25,6 +26,18 @@ export async function createSystemSetting(req, reply) {
     if (!role || role.role_type !== "admin") {
         return reply.code(403).send({ error: "Only admins can create system settings" });
     }
+
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("create_system_setting")) {
+        return reply.code(403).send({ error: "You are not authorized to create system settings." });
+    }
+
     const safeData = filterFields(req.body, settingAllowedFields);
     const setting = new SystemSetting({
         ...safeData,
@@ -40,6 +53,18 @@ export async function updateSystemSetting(req, reply) {
     if (!role || role.role_type !== "admin") {
         return reply.code(403).send({ error: "Only admins can update system settings" });
     }
+
+    const userId = request.user._id;
+    const admin = await AdminProfile.findOne({ user_id: userId });
+    
+    if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+    }
+
+    if (!admin.permissions.includes("update_system_setting")) {
+        return reply.code(403).send({ error: "You are not authorized to update system settings." });
+    }
+
     const setting = await SystemSetting.findOne({ setting_id: req.params.id });
     if (!setting) return reply.code(404).send({ error: "Setting not found" });
 
