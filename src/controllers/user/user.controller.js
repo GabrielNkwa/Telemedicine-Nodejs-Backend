@@ -392,7 +392,7 @@ export const suspendAccount = async (request, reply) => {
   }
 }
 
-export const deactivateAccount = async (request, reply) => {
+export const accountDeactivationRequest = async (request, reply) => {
   try {
     const userId = request.user._id;
 
@@ -402,19 +402,75 @@ export const deactivateAccount = async (request, reply) => {
       return reply.code(404).send({ error: "User not found" });
     }
 
-    user.account_status = "deactivated";
-    user.updated_at = new Date();
-
-    await user.save();
-
     // Generate reactivation token
     const token = jwt.sign(
       { user_id: userId.toString() },
       process.env.JWT_SECRET,
+      { expiresIn: "1d" }
+    );
+
+    user.deactivation_token = token;
+    await user.save()
+
+    // deactivation link
+    const deactivationLink = `${process.env.APP_URL}/api/v1/deactivate-account?token=${token}`
+
+    const templatePath = path.resolve("src/templates/deactivateAccountRequest.html");
+    let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
+    
+    // Replace placeholder with actual link
+    EmailHtmlTemplate = EmailHtmlTemplate.replace("{{deactivationLink}}", deactivationLink);
+    
+
+    // Send email
+    await sendEmail({ 
+      to: user.email, 
+      subject: "Deactivate Account Request", 
+      html: EmailHtmlTemplate
+    });
+
+    reply.code(200).send({ message: "Request to deactivate account email sent successfully" });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
+}
+
+export const deactivateAccount = async (request, reply) => {
+  try {
+    const {token} = request.query;
+
+    // Verify JWT
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      return reply.code(400).send({ error: "Invalid or expired token" });
+    }
+
+    const user = await User.findOne({
+      _id: decoded.user_id,
+      deactivation_token: token
+    });
+
+    if (!user) {
+      return reply.code(400).send({ error: "Invalid or expired token" });
+    }
+
+    user.account_status = "deactivated";
+    user.updated_at = new Date();
+    user.deactivation_token = null;
+
+    await user.save();
+
+    // Generate reactivation token
+    const reactivatonToken = jwt.sign(
+      { user_id: user._id.toString() },
+      process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
 
-    user.reactivation_token = token;
+    user.reactivation_token = reactivatonToken;
     await user.save()
 
     // reactivation link
@@ -448,10 +504,13 @@ export const reactivateAccount = async (request, reply) => {
     if (!token) return reply.code(400).send({ error: "Token required" });
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.user_id);
+    const user = await User.findOne({
+      _id: decoded.user_id,
+      reactivation_token: token
+    });
 
     if (!user) {
-      return reply.code(404).send({ error: "User not found" });
+      return reply.code(400).send({ error: "Invalid or expired token" });
     }
 
     if (user.account_status === "active") {

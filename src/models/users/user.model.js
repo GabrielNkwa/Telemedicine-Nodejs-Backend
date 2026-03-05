@@ -113,6 +113,12 @@ const userSchema = new mongoose.Schema({
         type: String,
         default: null,
         index: true
+    },
+
+    deactivation_token: {
+        type: String,
+        default: null,
+        index: true
     }
 
 
@@ -136,6 +142,7 @@ userSchema.set("toJSON", {
     delete ret.googleId;
     delete ret.auth_provider;
     delete ret.reactivation_token;
+    delete ret.deactivation_token;
     return ret;
   }
 });

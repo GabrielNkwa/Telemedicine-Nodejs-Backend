@@ -135,7 +135,7 @@ export async function verifySocialWorkerProfile(request, reply) {
         const verified_by = userId;
 
         const updatedProfile = await SocialWorkerProfile.findOneAndUpdate(
-        user_id,
+        { user_id },
         {
             credentials_verified: true,
             verified_by,
@@ -146,7 +146,7 @@ export async function verifySocialWorkerProfile(request, reply) {
         );
 
         if (!updatedProfile) {
-            return reply.code(404).send({ error: "social worker profil not found" });
+            return reply.code(404).send({ error: "social worker profile not found" });
         }
 
         return reply.send(updatedProfile);

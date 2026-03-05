@@ -185,28 +185,29 @@ export const updateInsurance = async (request, reply) => {
         if (request.file) {
             // delete old image from Cloudinary if exists
             const field = request.file.fieldname;
-            if (!["insurance_card_front_url", "insurance_card_back_url"].includes(field)) {
-                if (request.file.path) fs.unlinkSync(request.file.path);
-                return reply.code(400).send({ error: "Invalid insurance card field name" });
-            }
-
-            const existingPublicId = existingPatientInsurance[field]?.publicId;
-            if (existingPublicId) {
-                try {
-                    await cloudinary.v2.uploader.destroy(existingPublicId);
-                    console.log("🗑 Deleted old Cloudinary image:", existingPublicId);
-                } catch (err) {
-                    console.error("⚠️ Failed to delete old Cloudinary image:", err);
+            const filePath = request.file.path;
+            
+            try {
+                if (!["insurance_card_front_url", "insurance_card_back_url"].includes(field)) {
+                    return reply.code(400).send({ error: "Invalid insurance card field name" });
                 }
-            }
-        
-            // upload new image
-            const { url, publicId } = await uploadToCloudinary(request.file.path);
-            request.body[field] = { url, publicId };
-        
-            // remove temp file
-            if (request.file && request.file.path) {
-                fs.unlinkSync(request.file.path);
+
+                const existingPublicId = existingPatientInsurance[field]?.publicId;
+                if (existingPublicId) {
+                    try {
+                        await cloudinary.v2.uploader.destroy(existingPublicId);
+                        console.log("🗑 Deleted old Cloudinary image:", existingPublicId);
+                    } catch (err) {
+                        console.error("⚠️ Failed to delete old Cloudinary image:", err);
+                    }
+                }
+
+                const { url, publicId } = await uploadToCloudinary(filePath);
+                request.body[field] = { url, publicId };
+            } finally {
+                if (filePath) {
+                    await fs.promises.unlink(filePath).catch(() => {});
+                }
             }
         }
 

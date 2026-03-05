@@ -26,10 +26,13 @@ async function insuranceProviderRoutes(fastify, options) {
             }
         }
     }, async (request, reply) => {
+        const result = await ProviderController.createProvider(request, reply);
+        // Invalidate cache only on successful creation (not on errors)
         if (!reply.sent && result) {
             await redis.del("insurance:providers:list");
         }
-        return ProviderController.createProvider(request, reply);
+        
+        return result;
     });
 
     // LIST Providers (cache enabled)

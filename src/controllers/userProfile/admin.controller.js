@@ -165,6 +165,10 @@ export const updatePermissions = async (request, reply) => {
     const { admin_profile_id } = request.params;
     const { permissions } = request.body;
 
+    if (!Array.isArray(permissions)) {
+      return reply.code(400).send({ error: "permissions must be an array" });
+    }
+
     const profile = await AdminProfile.findOneAndUpdate(
       { admin_profile_id },
       { $addToSet: { permissions: { $each: permissions } } },

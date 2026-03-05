@@ -21,8 +21,8 @@ function filterFields(body, allowedFields) {
 }
 
 // Create setting (admin only)
-export async function createSystemSetting(req, reply) {
-    const role = await UserRole.findOne({ user_id: req.user._id });
+export async function createSystemSetting(request, reply) {
+    const role = await UserRole.findOne({ user_id: request.user._id });
     if (!role || role.role_type !== "admin") {
         return reply.code(403).send({ error: "Only admins can create system settings" });
     }
@@ -38,18 +38,18 @@ export async function createSystemSetting(req, reply) {
         return reply.code(403).send({ error: "You are not authorized to create system settings." });
     }
 
-    const safeData = filterFields(req.body, settingAllowedFields);
+    const safeData = filterFields(request.body, settingAllowedFields);
     const setting = new SystemSetting({
         ...safeData,
-        updated_by: req.user._id
+        updated_by: request.user._id
     });
     await setting.save();
     return reply.code(201).send(setting);
 }
 
 // Update setting (admin only)
-export async function updateSystemSetting(req, reply) {
-    const role = await UserRole.findOne({ user_id: req.user._id });
+export async function updateSystemSetting(request, reply) {
+    const role = await UserRole.findOne({ user_id: request.user._id });
     if (!role || role.role_type !== "admin") {
         return reply.code(403).send({ error: "Only admins can update system settings" });
     }
@@ -65,11 +65,11 @@ export async function updateSystemSetting(req, reply) {
         return reply.code(403).send({ error: "You are not authorized to update system settings." });
     }
 
-    const setting = await SystemSetting.findOne({ setting_id: req.params.id });
+    const setting = await SystemSetting.findOne({ setting_id: request.params.id });
     if (!setting) return reply.code(404).send({ error: "Setting not found" });
 
-    const safeUpdates = filterFields(req.body, settingAllowedFields);
-    Object.assign(setting, safeUpdates, { updated_by: req.user._id });
+    const safeUpdates = filterFields(request.body, settingAllowedFields);
+    Object.assign(setting, safeUpdates, { updated_by: request.user._id });
     await setting.save();
     return reply.code(200).send(setting);
 }

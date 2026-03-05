@@ -50,8 +50,10 @@ export async function getProvider(request, reply) {
 // LIST all Insurance Providers
 export async function listProviders(request, reply) {
     try {
-        const { page = 1, limit = 10 } = request.query;
+        const page = parseInt(request.query.page, 10) || 1;
+        const limit = parseInt(request.query.limit, 10) || 10;
         const skip = (page - 1) * limit;
+
         const providers = await InsuranceProvider.find({ is_active: true })
             .skip(skip)
             .limit(limit);
