@@ -1,6 +1,13 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
+const adminPermissionSchema = new mongoose.Schema({
+  key: { type: String, unique: true, required: true },
+  description: { type: String }
+});
+
+const Permission = mongoose.model("AdminPermission", adminPermissionSchema);
+
 const adminProfileSchema = new mongoose.Schema({
     admin_profile_id: {
         type: String,
@@ -33,7 +40,7 @@ const adminProfileSchema = new mongoose.Schema({
 
     permissions: {
         type: [String], // Array of granular permissions
-        required: true
+        default: []
     },
     
     credentials_verified: {

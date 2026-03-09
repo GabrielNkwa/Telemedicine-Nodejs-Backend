@@ -42,6 +42,7 @@ import sysSetAndConfigRoutes from './src/routes/systemConfiguration/systemSetAnd
 import googleAuthRoutes from './src/routes/users/google.routes.js';
 import patientInsuranceRoutes from './src/routes/insurance/patientIns.routes.js';
 import insuranceProviderRoutes from './src/routes/insurance/insuranceProvider.routes.js';
+import superAdminRoutes from './src/routes/admin/superAdmin.routes.js'
 
 // create fastify app with logger enabled
 const app = Fastify({ logger: true });
@@ -126,7 +127,7 @@ app.register(sysSetAndConfigRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(googleAuthRoutes, { prefix: "/api/v1" })
 app.register(patientInsuranceRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(insuranceProviderRoutes, { prefix: "/api/v1", redis: redisClient })
-
+app.register(superAdminRoutes, { prefix: "/api/v1", redis: redisClient })
 
 // Rate Limiter Hook against bots or DDoS attacks
 app.addHook("onRequest", async (request, reply) => {
