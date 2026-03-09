@@ -193,6 +193,9 @@ export const updateInsurance = async (request, reply) => {
                 }
 
                 const existingPublicId = existingPatientInsurance[field]?.publicId;
+                const { url, publicId } = await uploadToCloudinary(filePath);
+                request.body[field] = { url, publicId };
+
                 if (existingPublicId) {
                     try {
                         await cloudinary.v2.uploader.destroy(existingPublicId);
@@ -201,9 +204,6 @@ export const updateInsurance = async (request, reply) => {
                         console.error("⚠️ Failed to delete old Cloudinary image:", err);
                     }
                 }
-
-                const { url, publicId } = await uploadToCloudinary(filePath);
-                request.body[field] = { url, publicId };
             } finally {
                 if (filePath) {
                     await fs.promises.unlink(filePath).catch(() => {});

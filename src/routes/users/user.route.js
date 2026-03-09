@@ -76,7 +76,7 @@ export default async function userRoutes(fastify, option) {
     ] 
   }, authController.suspendAccount)
 
-  fastify.put("/user/:user_id/deactivate-account-request", {
+  fastify.put("/user/deactivate-account-request", {
     preHandler: [
       fastify.authenticate, 
       dataAccessLogger

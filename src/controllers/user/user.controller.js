@@ -464,17 +464,17 @@ export const deactivateAccount = async (request, reply) => {
     await user.save();
 
     // Generate reactivation token
-    const reactivatonToken = jwt.sign(
+    const reactivationToken = jwt.sign(
       { user_id: user._id.toString() },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
 
-    user.reactivation_token = reactivatonToken;
+    user.reactivation_token = reactivationToken;
     await user.save()
 
     // reactivation link
-    const reactivationLink = `${process.env.APP_URL}/api/v1/reactivate-account?token=${token}`
+    const reactivationLink = `${process.env.APP_URL}/api/v1/reactivate-account?token=${reactivationLink}`
 
     const templatePath = path.resolve("src/templates/deactivatedAccount.html");
     let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");

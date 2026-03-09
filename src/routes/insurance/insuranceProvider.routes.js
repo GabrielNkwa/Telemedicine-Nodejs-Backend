@@ -28,7 +28,7 @@ async function insuranceProviderRoutes(fastify, options) {
     }, async (request, reply) => {
         const result = await ProviderController.createProvider(request, reply);
         // Invalidate cache only on successful creation (not on errors)
-        if (!reply.sent && result) {
+        if (reply.statusCode >= 200 && reply.statusCode < 300) {
             await redis.del("insurance:providers:list");
         }
         

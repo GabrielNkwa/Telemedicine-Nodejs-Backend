@@ -50,8 +50,13 @@ export async function getProvider(request, reply) {
 // LIST all Insurance Providers
 export async function listProviders(request, reply) {
     try {
-        const page = parseInt(request.query.page, 10) || 1;
-        const limit = parseInt(request.query.limit, 10) || 10;
+        const page = Number(request.query.page ?? 1);
+        const limit = Number(request.query.limit ?? 10);
+
+        if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
+            return reply.code(400).send({ error: "page and limit must be positive integers (limit <= 100)" });
+        }
+        
         const skip = (page - 1) * limit;
 
         const providers = await InsuranceProvider.find({ is_active: true })
