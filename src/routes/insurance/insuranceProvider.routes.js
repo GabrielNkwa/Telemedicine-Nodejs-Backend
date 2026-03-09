@@ -38,22 +38,7 @@ async function insuranceProviderRoutes(fastify, options) {
     // LIST Providers (cache enabled)
     fastify.get("/insurance/providers/all", {
         preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger]
-    }, async (request, reply) => {
-        const cacheKey = "insurance:providers:list";
-        const cachedProviders = await redis.get(cacheKey);
-        if (cachedProviders) {
-            console.log("=================== cached insurance providers")
-            console.log(cachedProviders)
-            return reply.code(200).send(JSON.parse(cachedProviders));
-        }
-
-        const providers = await ProviderController.listProviders(request, reply);
-        if (reply.sent || !providers) return;
-        console.log("=================== db insurance providers")
-        console.log(providers)
-        await redis.set(cacheKey, JSON.stringify(providers), "EX", 3600); // cache for 1 hour
-        return providers;
-    });
+    }, ProviderController.listProviders);
 
     // GET Provider by ID
     fastify.get("/insurance/provider/:id", {

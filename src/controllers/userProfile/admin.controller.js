@@ -8,13 +8,12 @@ export async function createAdminProfile(request, reply) {
     const { organization_id } = request.body;
 
     // Required field validation
-    if (!user_id || !permissions) {
+    if (!user_id) {
       return reply.code(400).send({ error: "Missing required fields" });
     }
 
     const newProfile = new AdminProfile({
       user_id,
-      admin_level,
       organization_id,
     });
 
@@ -130,7 +129,7 @@ export async function verifyAdminProfile(request, reply) {
       try {
         await validatePermissions(permissions)
       } catch (error) {
-        return reply.code(400).send({ error: err.message });
+        return reply.code(400).send({ error: error.message });
       }
     }
 
@@ -183,7 +182,7 @@ export const updatePermissions = async (request, reply) => {
       try {
         await validatePermissions(permissions)
       } catch (error) {
-        return reply.code(400).send({ error: err.message });
+        return reply.code(400).send({ error: error.message });
       }
     }
 
@@ -226,7 +225,7 @@ export const removePermissions = async (request, reply) => {
       try {
         await validatePermissions(permissions)
       } catch (error) {
-        return reply.code(400).send({ error: err.message });
+        return reply.code(400).send({ error: error.message });
       }
     }
 

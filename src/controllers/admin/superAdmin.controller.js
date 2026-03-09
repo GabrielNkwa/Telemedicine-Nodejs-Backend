@@ -18,7 +18,7 @@ export const getPermissions = async (request, reply) => {
         return permissions;
     } catch (err) {
         request.log.error(err);
-        reply.code(500).send({ error: "Internal Server Error" });
+        return reply.code(500).send({ error: "Internal Server Error" });
     }
 };
 

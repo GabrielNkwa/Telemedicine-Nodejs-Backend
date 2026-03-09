@@ -14,7 +14,7 @@ export default async function superAdminRoutes(fastify, option) {
 
         //try catch first
         const cachedAppPermissions = await redis.get(cacheKey)
-        if (appPermissions) {
+        if (cachedAppPermissions) {
           console.log("=============== CACHED app Permissions  =================");
           console.log(JSON.parse(cachedAppPermissions));
           return reply.code(200).send(JSON.parse(cachedAppPermissions));

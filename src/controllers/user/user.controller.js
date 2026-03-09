@@ -474,7 +474,7 @@ export const deactivateAccount = async (request, reply) => {
     await user.save()
 
     // reactivation link
-    const reactivationLink = `${process.env.APP_URL}/api/v1/reactivate-account?token=${reactivationLink}`
+    const reactivationLink = `${process.env.APP_URL}/api/v1/user/reactivate-account?token=${reactivationLink}`
 
     const templatePath = path.resolve("src/templates/deactivatedAccount.html");
     let EmailHtmlTemplate = fs.readFileSync(templatePath, "utf8");
