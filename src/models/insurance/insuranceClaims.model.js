@@ -45,9 +45,15 @@ const insuranceClaimSchema = new mongoose.Schema({
         default: null
     },
 
-    consultation_id: {
+    insurance_provider_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Consultation",
+        ref: "InsuranceProvider",
+        default: null
+    },
+
+    appointment_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Appointment",
         default: null
     },
 
@@ -142,15 +148,6 @@ const insuranceClaimSchema = new mongoose.Schema({
 insuranceClaimSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
-
-// Indexes
-insuranceClaimSchema.index({ claim_number: 1 }, { unique: true });
-insuranceClaimSchema.index({ patient_insurance_id: 1 });
-insuranceClaimSchema.index({ patient_id: 1 });
-insuranceClaimSchema.index({ provider_id: 1 });
-insuranceClaimSchema.index({ claim_status: 1 });
-insuranceClaimSchema.index({ service_date: 1 });
-insuranceClaimSchema.index({ submission_date: 1 });
 
 const InsuranceClaim = mongoose.model("InsuranceClaim", insuranceClaimSchema);
 

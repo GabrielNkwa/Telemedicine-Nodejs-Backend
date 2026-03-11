@@ -28,7 +28,7 @@ export const createProfile = async (request, reply) => {
       return reply.code(400).send({ success: false, message: "Profile already exists" });
     }
 
-    console.log("Request body:", request.body);
+    // console.log("Request body:", request.body);
 
     const {
       first_name,
@@ -76,7 +76,7 @@ export const createProfile = async (request, reply) => {
       profile_photo_url = { url, publicId };
     }
 
-    console.log("Profile photo URL:", profile_photo_url);
+    // console.log("Profile photo URL:", profile_photo_url);
 
     // build profile data
     const profileData = {
@@ -103,7 +103,7 @@ export const createProfile = async (request, reply) => {
 
     const newProfile = await UserProfile.create(profileData);
 
-    console.log("New profile created:", newProfile);
+    // console.log("New profile created:", newProfile);
 
     if (request.file) {
       fs.unlinkSync(request.file.path);
@@ -204,7 +204,7 @@ export const updateProfile = async (request, reply) => {
       { new: true }
     );
 
-    console.log("✅ Profile updated:", updatedProfile);
+    // console.log("✅ Profile updated:", updatedProfile);
 
     return reply.code(200).send({
       success: true,

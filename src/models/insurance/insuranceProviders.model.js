@@ -49,8 +49,14 @@ const insuranceProviderSchema = new mongoose.Schema({
     },
 
     logo_url: {
-        type: String,
-        default: null
+        url: { 
+            type: String, 
+            default: "", 
+        }, 
+        publicId: { 
+            type: String, 
+            default: "",  
+        }
     },
 
     is_active: {

@@ -2,6 +2,7 @@ import * as ProviderController from "../../controllers/insurance/insuranceProvid
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import { isOrgAdminOrSuperAdmin } from "../../middleware/isAdmin.middleware.js";
+import  parseImageUpload from "../../middleware/imageUpload.middleware.js"
 
 async function insuranceProviderRoutes(fastify, options) {
     const redis = options.redis;
@@ -26,6 +27,7 @@ async function insuranceProviderRoutes(fastify, options) {
             }
         }
     }, async (request, reply) => {
+        await parseImageUpload(request);
         const result = await ProviderController.createProvider(request, reply);
         // Invalidate cache only on successful creation (not on errors)
         if (reply.statusCode >= 200 && reply.statusCode < 300) {
@@ -78,6 +80,7 @@ async function insuranceProviderRoutes(fastify, options) {
             }
         }
     }, async (request, reply) => {
+        await parseImageUpload(request);
         await redis.del("insurance:providers:list");
         await redis.del(`insurance:provider:${request.params.id}`);
         return ProviderController.updateProvider(request, reply);
