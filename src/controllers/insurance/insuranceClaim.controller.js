@@ -3,6 +3,8 @@ import InsuranceClaim from "../../models/insurance/insuranceClaims.model.js";
 import UserRole from "../../models/users/userRole.model.js";
 import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
 import Appointment from "../../models/appointments/appointments.model.js"
+import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+
 
 export const createClaim = async (request, reply) => {
     try {
@@ -100,6 +102,19 @@ export const getClaimById = async (request, reply) => {
 export const updateClaimStatus = async (request, reply) => {
     try {
         const userId = request.user._id;
+        const admin = await AdminProfile.findOne({ user_id: userId })
+
+        if (!admin) {
+            return reply.code(403).send({ error: "Admin profile required" })
+        }
+
+        if (admin.admin_level !== "org_admin" && admin.admin_level !== "super_admin") {
+            return reply.code(403).send({ error: "Unauthorized" })
+        }
+
+        if (!admin.permissions.includes("update_patient_insurance_claim")) {
+            return reply.code(403).send({ error: "You are not authorized to create patient insurance record." })
+        }
 
         const claim = await InsuranceClaim.findByIdAndUpdate(
             request.params.id,

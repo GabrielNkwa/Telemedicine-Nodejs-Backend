@@ -134,6 +134,7 @@ export async function updateProvider(request, reply) {
         const updateData = {
           ...(provider_name && { provider_name }),
           ...(contact_phone && { contact_phone }),
+          ...(contact_email && { contact_email }),
           ...(website_url && { website_url }),
           ...(is_active && { is_active })
         };

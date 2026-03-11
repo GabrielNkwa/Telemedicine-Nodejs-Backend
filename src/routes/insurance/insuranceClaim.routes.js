@@ -3,6 +3,7 @@ import * as insuranceClaimController from "../../controllers/insurance/insurance
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
+import isOrgAdminOrSuperAdmin from "../../middleware/isAdmin.middleware.js"
 
 export default async function insuranceClaimRoutes(fastify, options) {
     const redis = options.redis;
@@ -51,7 +52,7 @@ export default async function insuranceClaimRoutes(fastify, options) {
         },
     }, insuranceClaimController.getPatientClaims);
 
-    fastify.get("/insurance/claims/:id", {
+    fastify.get("/insurance/claims/:id/one", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: {
             params: {
@@ -63,7 +64,7 @@ export default async function insuranceClaimRoutes(fastify, options) {
     }, insuranceClaimController.getClaimById);
 
     fastify.patch("/insurance/claims/:id/status", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
         schema: {
             body: {
                 type: "object",
