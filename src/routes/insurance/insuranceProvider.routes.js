@@ -28,7 +28,7 @@ async function insuranceProviderRoutes(fastify, options) {
         const cacheKey = "insurance:providers:list";
 
         // try cache first
-        const cachedProviders = redis.get(cacheKey)
+        const cachedProviders = await redis.get(cacheKey)
 
         if (cachedProviders) {
             console.log("================ CACHED insurance providers ===============");
@@ -37,8 +37,9 @@ async function insuranceProviderRoutes(fastify, options) {
         }
 
         // else fetch from db
-        const providers = ProviderController.listProviders(request, reply)
-    
+        const providers = await ProviderController.listProviders(request, reply)
+        if (reply.sent || !providers) return;
+
         await redis.set(cacheKey, JSON.stringify(providers), "EX", 3600);
         console.log("============== DB insurance providers ==============");
         console.log(providers);

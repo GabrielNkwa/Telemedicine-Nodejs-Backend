@@ -75,72 +75,107 @@ export const createInsurance = async (request, reply) => {
 };
 
 export const updateInsurance = async (request, reply) => {
-    try {
-        const existingPatientInsurance = await PatientInsurance.findById(request.params.id);
-        if (!existingPatientInsurance) {
-        return reply.code(404).send({ error: "Insurance record not found" });
-        }
+  try {
+    const userId = request.user._id;
+    const existingPatientInsurance = await PatientInsurance.findById(request.params.id);
 
-        // Role-aware field filtering
-        if (request.user.role === "patient") {
-            // Strip admin-only fields
-            delete request.body.copay_amount;
-            delete request.body.deductible_amount;
-            delete request.body.deductible_met_amount;
-            delete request.body.out_of_pocket_max;
-            delete request.body.out_of_pocket_spent;
-            delete request.body.coverage_details;
-            delete request.body.is_verified;
-            delete request.body.verified_at;
-        }
-
-        if (role.role_type === "admin") {
-            const admin = await AdminProfile.findOne({ user_id: userId })
-            if (!admin) {
-                return reply.code(403).send({ error: "Admin profile required" })
-            }
-
-            if (admin.admin_level !== "org_admin" && admin.admin_level !== "super_admin") {
-                return reply.code(403).send({ error: "Unauthorized" })
-            }
-
-            if (!admin.permissions.includes("update_patient_insurance")) {
-                return reply.code(403).send({ error: "You are not authorized to create patient insurance record." })
-            }
-        }
-
-        // Handle file upload
-        if (request.file) {
-            const field = request.file.fieldname;
-
-            if (!["insurance_card_front_url", "insurance_card_back_url"].includes(field)) {
-                return reply.code(400).send({ error: "Invalid insurance card field name" });
-            }
-
-            const { url, publicId } = await uploadToCloudinary(request.file.path);
-            request.body[field] = { url, publicId };
-
-            const existingPublicId = existingPatientInsurance[field]?.publicId;
-
-            if (existingPublicId) {
-                await cloudinary.v2.uploader.destroy(existingPublicId).catch(() => {});
-            }
-            
-            await fs.promises.unlink(request.file.path).catch(() => {});
-        }
-
-        const insurance = await PatientInsurance.findByIdAndUpdate(
-            request.params.id,
-            request.body,
-            { new: true }
-        );
-
-        return reply.send(insurance);
-
-    } catch (err) {
-        console.error("Update insurance error", err.message);
-        return reply.code(500).send({ error: "Server error" });
+    if (!existingPatientInsurance) {
+      return reply.code(404).send({ error: "Insurance record not found" });
     }
+
+    const role = await UserRole.findOne({ user_id: userId });
+    if (!role) {
+      return reply.code(403).send({ error: "User role not found" });
+    }
+
+    // ✅ Manual validation
+    const {
+      policy_holder_name,
+      policy_holder_relationship,
+      policy_start_date,
+      policy_end_date,
+      is_primary,
+      copay_amount,
+      deductible_amount,
+      deductible_met_amount,
+      out_of_pocket_max,
+      out_of_pocket_spent,
+      coverage_details,
+      is_verified,
+      verified_at
+    } = request.body;
+
+    // Patient-only validation
+    if (role.role_type === "patient") {
+      if (policy_holder_relationship && !["self", "spouse", "parent", "child", "other"].includes(policy_holder_relationship)) {
+        return reply.code(400).send({ error: "Invalid policy_holder_relationship value" });
+      }
+
+      if (policy_start_date && isNaN(Date.parse(policy_start_date))) {
+        return reply.code(400).send({ error: "Invalid policy_start_date format" });
+      }
+
+      if (policy_end_date && isNaN(Date.parse(policy_end_date))) {
+        return reply.code(400).send({ error: "Invalid policy_end_date format" });
+      }
+
+      // Strip admin-only fields
+      delete request.body.copay_amount;
+      delete request.body.deductible_amount;
+      delete request.body.deductible_met_amount;
+      delete request.body.out_of_pocket_max;
+      delete request.body.out_of_pocket_spent;
+      delete request.body.coverage_details;
+      delete request.body.is_verified;
+      delete request.body.verified_at;
+    }
+
+    // Admin-only validation
+    if (role.role_type === "admin") {
+      const admin = await AdminProfile.findOne({ user_id: userId });
+      if (!admin) {
+        return reply.code(403).send({ error: "Admin profile required" });
+      }
+
+      if (admin.admin_level !== "org_admin" && admin.admin_level !== "super_admin") {
+        return reply.code(403).send({ error: "Unauthorized" });
+      }
+
+      if (!admin.permissions.includes("update_patient_insurance")) {
+        return reply.code(403).send({ error: "You are not authorized to update patient insurance records." });
+      }
+    }
+
+    // ✅ Handle file upload
+    if (request.file) {
+      const field = request.file.fieldname;
+      if (!["insurance_card_front_url", "insurance_card_back_url"].includes(field)) {
+        return reply.code(400).send({ error: "Invalid insurance card field name" });
+      }
+
+      const { url, publicId } = await uploadToCloudinary(request.file.path);
+      request.body[field] = { url, publicId };
+
+      const existingPublicId = existingPatientInsurance[field]?.publicId;
+      if (existingPublicId) {
+        await cloudinary.v2.uploader.destroy(existingPublicId).catch(() => {});
+      }
+
+      await fs.promises.unlink(request.file.path).catch(() => {});
+    }
+
+    const insurance = await PatientInsurance.findByIdAndUpdate(
+      request.params.id,
+      request.body,
+      { new: true }
+    );
+
+    return reply.send(insurance);
+
+  } catch (err) {
+    console.error("Update insurance error", err.message);
+    return reply.code(500).send({ error: "Server error" });
+  }
 };
 
 // Get insurance by patient

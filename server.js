@@ -17,12 +17,18 @@ import bcryptPlugin from './src/plugins/bcrypt.js';
 import User from "./src/models/users/user.model.js";
 import AuditLog from './src/models/auditAndCompliance/auditLogs.model.js';
 
+// Authentication Routes
 import authRoutes from './src/routes/users/user.route.js';
-import organizationRoutes from './src/routes/organizations/organization.route.js';
+import googleAuthRoutes from './src/routes/users/google.routes.js';
 import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
+
+// Organization Routes
+import organizationRoutes from './src/routes/organizations/organization.route.js';
 import organizationDepartmentRoutes from './src/routes/organizations/orgDepartent.routes.js';
 import organizationMemberRoutes from './src/routes/organizations/orgMembers.routes.js';
+
+// Profile Routes
 import doctorProfileRoutes from './src/routes/users/doctorProfile.routes.js';
 import counselorProfileRoutes from './src/routes/users/counselorProfile.routes.js';
 import nurseProfileRoutes from "./src/routes/users/nurseProfile.routes.js"
@@ -30,19 +36,35 @@ import patientProfileRoutes from "./src/routes/users/patientProfile.routes.js"
 import pharmacistProfileRoutes from "./src/routes/users/pharmacistProfile.routes.js"
 import socialWorkerProfileRoutes from "./src/routes/users/socialWorkerProfile.routes.js"
 import adminProfileRoutes from "./src/routes/users/adminProfile.routes.js"
+
+// Appointment Routes
 import appointmentRoutes from './src/routes/appointments/appointments.routes.js';
+
+// Consent Records and Log Routes
 import dataAccessLogRoutes from './src/routes/auditAndCompliance/dataAccessLogs.routes.js';
 import consentRecordsRoutes from './src/routes/auditAndCompliance/consentRecord.routes.js'
 import auditLogRoutes from './src/routes/auditAndCompliance/auditLogs.routes.js'
+
+// Medication Routes
 import medicationRoutes from './src/routes/presAndMeds/medications.routes.js'
 import medicationInventoryRoutes from './src/routes/presAndMeds/medicationsInv.routes.js';
+
+// Prescription Routes
 import prescriptionRoutes from './src/routes/presAndMeds/prescriptions.routes.js';
 import prescriptionItemRoutes from './src/routes/presAndMeds/presItem.routes.js'
+
+// System Configuration and Settings Routes
 import sysSetAndConfigRoutes from './src/routes/systemConfiguration/systemSetAndConfig.routes.js';
-import googleAuthRoutes from './src/routes/users/google.routes.js';
+
+// Insurance routes
 import patientInsuranceRoutes from './src/routes/insurance/patientIns.routes.js';
 import insuranceProviderRoutes from './src/routes/insurance/insuranceProvider.routes.js';
 import insuranceClaimRoutes from './src/routes/insurance/insuranceClaim.routes.js'
+
+// Cart and Wishlist Routes
+import cartRoutes from './src/routes/cart/cart.routes.js';
+
+// Admin Only Routes
 import superAdminRoutes from './src/routes/admin/superAdmin.routes.js'
 
 // create fastify app with logger enabled
@@ -130,6 +152,8 @@ app.register(patientInsuranceRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(insuranceProviderRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(insuranceClaimRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(superAdminRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(cartRoutes, { prefix: "/api/v1", redis: redisClient })
+
 
 // Rate Limiter Hook against bots or DDoS attacks
 app.addHook("onRequest", async (request, reply) => {

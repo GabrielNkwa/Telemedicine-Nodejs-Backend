@@ -64,6 +64,10 @@ export const getPatientClaims = async (request, reply) => {
         // Find all claims for the given patient_id
         const claims = await InsuranceClaim.find({ patient_id: request.params.patient_id });
         
+        if (!claims || claims.length === 0) {
+            return reply.code(404).send({ error: "No claims found" });
+        }
+
         // Check ownership: user must be either the patient or the provider for at least one claim
         const authorizedClaims = claims.filter(claim =>
             claim.patient_id.toString() === userId.toString() ||
@@ -74,11 +78,7 @@ export const getPatientClaims = async (request, reply) => {
             return reply.code(403).send({ error: "Unauthorized" });
         }
 
-        if (!claims || claims.length === 0) {
-            return reply.code(404).send({ error: "No claims found" });
-        }
-
-        return reply.code(200).send(authorizedClaims);
+        return authorizedClaims;
     } catch (err) {
         return reply.code(400).send({ error: err.message });
     }
@@ -102,7 +102,7 @@ export const getClaimById = async (request, reply) => {
             return reply.code(403).send({ error: "Unauthorized" });
         }
 
-        return reply.code(200).send(claim);
+        return claim;
     } catch (err) {
         return reply.code(400).send({ error: err.message });
     }

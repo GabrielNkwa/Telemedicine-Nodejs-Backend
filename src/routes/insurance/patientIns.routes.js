@@ -20,37 +20,11 @@ async function patientInsuranceRoutes(fastify, options) {
     // UPDATE (Patients + Admins, role-aware fields)
     fastify.put("/insurance/:id/update", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: {
-        body: {
-            type: "object",
-            properties: {
-            // patient-allowed fields
-            policy_holder_name: { type: "string", maxLength: 255 },
-            policy_holder_relationship: { type: "string", enum: ["self", "spouse", "parent", "child", "other"] },
-            policy_start_date: { type: "string", format: "date-time" },
-            policy_end_date: { type: "string", format: "date-time" },
-            is_primary: { type: "boolean" },
-
-            // admin-only fields
-            copay_amount: { type: "number" },
-            deductible_amount: { type: "number" },
-            deductible_met_amount: { type: "number" },
-            out_of_pocket_max: { type: "number" },
-            out_of_pocket_spent: { type: "number" },
-            coverage_details: { type: "object" },
-            is_verified: { type: "boolean" },
-            verified_at: { type: "string", format: "date-time" }
-            },
-            additionalProperties: false
-        }
-        }
     }, async (request, reply) => {
         await parseImageUpload(request);
         await redis.del(`insurance:${request.user._id}:patient`);
         return PatientInsController.updateInsurance(request, reply);
     });
-
-
 
     // VIEW (Admin/Staff/Patient self)
     fastify.get("/insurance/patient/:patientId", {

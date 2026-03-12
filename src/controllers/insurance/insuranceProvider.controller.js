@@ -120,9 +120,16 @@ export async function updateProvider(request, reply) {
             is_active
         } = request.body;
 
+        const hasFieldUpdate =
+            provider_name !== undefined ||
+            contact_phone !== undefined ||
+            contact_email !== undefined ||
+            website_url !== undefined ||
+            is_active !== undefined;
+
         // ✅ Validation: ensure at least one field is provided
-        if (!provider_name && !contact_phone && !contact_email && !website_url && typeof is_active === "undefined" && !request.file) {
-        return reply.code(400).send({ error: "At least one field must be provided for update" });
+        if (!hasFieldUpdate && !request.file) {
+            return reply.code(400).send({ error: "At least one field must be provided for update" });
         }        
 
         const admin = await AdminProfile.findOne({ user_id: userId });

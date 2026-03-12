@@ -112,7 +112,7 @@ export async function verifyAdminProfile(request, reply) {
     const { user_id } = request.params;
 
     if (!permissions || !admin_level) {
-      return reply.code(403).send({ error: "Missing required fields" })
+      return reply.code(400).send({ error: "Missing required fields" })
     }
 
     const admin = await AdminProfile.findOne({ user_id: userId });
@@ -124,8 +124,8 @@ export async function verifyAdminProfile(request, reply) {
       return reply.code(403).send({ error: "You are not authorized to verify admins profile." });
     }
 
-    if (!admin_level || !user_id) {
-      return reply.code(400).send({ error: "Missing required fields" });
+    if ( !user_id) {
+      return reply.code(400).send({ error: "Missing required field" });
     }
 
     // ✅ Validate incoming permissions against AdminPermission collection
