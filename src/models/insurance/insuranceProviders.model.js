@@ -84,4 +84,13 @@ insuranceProviderSchema.pre("save", function() {
 
 const InsuranceProvider = mongoose.model("InsuranceProvider", insuranceProviderSchema);
 
+insuranceProviderSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        if (ret.logo_url) {
+            delete ret.logo_url.publicId;
+        }
+        return ret;
+    }
+})
+
 export default InsuranceProvider;

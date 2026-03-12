@@ -18,6 +18,11 @@ export async function createProvider(request, reply) {
             is_active
         } = request.body;
 
+        // ✅ Field validation here instead of schema
+        if (!provider_name || !provider_code || !country) {
+        return reply.code(400).send({ error: "provider_name, provider_code, and country are required" });
+        }        
+
         const admin = await AdminProfile.findOne({ user_id: userId });
         
         if (!admin) {
@@ -115,6 +120,11 @@ export async function updateProvider(request, reply) {
             is_active
         } = request.body;
 
+        // ✅ Validation: ensure at least one field is provided
+        if (!provider_name && !contact_phone && !contact_email && !website_url && typeof is_active === "undefined" && !request.file) {
+        return reply.code(400).send({ error: "At least one field must be provided for update" });
+        }        
+
         const admin = await AdminProfile.findOne({ user_id: userId });
         if (!admin) {
             return reply.code(403).send({ error: "Admin profile required" });
@@ -132,11 +142,11 @@ export async function updateProvider(request, reply) {
         }
 
         const updateData = {
-          ...(provider_name && { provider_name }),
-          ...(contact_phone && { contact_phone }),
-          ...(contact_email && { contact_email }),
-          ...(website_url && { website_url }),
-          ...(is_active && { is_active })
+          ...(provider_name !== undefined && { provider_name }),
+          ...(contact_phone !== undefined && { contact_phone }),
+          ...(contact_email !== undefined && { contact_email }),
+          ...(website_url !== undefined && { website_url }),
+          ...(is_active !== undefined && { is_active })
         };
 
         // handle file upload
@@ -180,7 +190,10 @@ export async function updateProvider(request, reply) {
 export async function deleteProvider(request, reply) {
     try {
         const userId = request.user._id;
+        const { id } = request.params;
+
         const admin = await AdminProfile.findOne({ user_id: userId });
+        
         if (!admin) {
             return reply.code(403).send({ error: "Admin profile required" });
         }
@@ -188,20 +201,28 @@ export async function deleteProvider(request, reply) {
         if (!admin.permissions.includes("delete_insurance_provider")) {
             return reply.code(403).send({ error: "You are not authorized to delete insurance providers." });
         }
-        const { id } = request.params;
 
-        const deletedProvider = await InsuranceProvider.findByIdAndUpdate(
-            id,
-            { is_active: false, updated_at: Date.now() },
-            { new: true }
-        );
-
-        if (!deletedProvider) {
+        const existingProvider = await InsuranceProvider.findById(id);
+        
+        if (!existingProvider) {
             return reply.code(404).send({ error: "Insurance provider not found" });
         }
-        return reply.code(200).send({ message: "Insurance provider deleted successfully" });
+
+        // ✅ Delete logo from Cloudinary if exists
+        if (existingProvider.logo_url?.publicId) {
+            try {
+                await cloudinary.v2.uploader.destroy(existingProvider.logo_url.publicId);
+            } catch (err) {
+                request.log.error("Failed to delete Cloudinary image", err);
+            }
+        }
+
+        await InsuranceProvider.findByIdAndDelete(id);
+
+        return reply.code(200).send({ success: true, message: "Insurance provider deleted successfully" });
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
     }
 }
+

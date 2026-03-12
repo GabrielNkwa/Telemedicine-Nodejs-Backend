@@ -10,22 +10,6 @@ async function insuranceProviderRoutes(fastify, options) {
     // CREATE (Admin only)
     fastify.post("/insurance/provider/create", {
         preHandler: [fastify.authenticate, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
-        schema: {
-            body: {
-                type: "object",
-                required: ["provider_name", "provider_code", "country"],
-                properties: {
-                    provider_name: { type: "string", maxLength: 255 },
-                    provider_code: { type: "string", maxLength: 50 },
-                    country: { type: "string", maxLength: 100 },
-                    contact_phone: { type: "string", maxLength: 20 },
-                    contact_email: { type: "string", maxLength: 255 },
-                    website_url: { type: "string" },
-                    logo_url: { type: "string" },
-                    is_active: { type: "boolean" }
-                }
-            }
-        }
     }, async (request, reply) => {
         await parseImageUpload(request);
         const result = await ProviderController.createProvider(request, reply);
@@ -40,7 +24,27 @@ async function insuranceProviderRoutes(fastify, options) {
     // LIST Providers (cache enabled)
     fastify.get("/insurance/providers/all", {
         preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger]
-    }, ProviderController.listProviders);
+    }, async (request, reply) => {
+        const cacheKey = "insurance:providers:list";
+
+        // try cache first
+        const cachedProviders = redis.get(cacheKey)
+
+        if (cachedProviders) {
+            console.log("================ CACHED insurance providers ===============");
+            console.log(JSON.parse(cachedProviders));
+            return reply.code(200).send(JSON.parse(cachedProviders));
+        }
+
+        // else fetch from db
+        const providers = ProviderController.listProviders(request, reply)
+    
+        await redis.set(cacheKey, JSON.stringify(providers), "EX", 3600);
+        console.log("============== DB insurance providers ==============");
+        console.log(providers);
+
+        return providers;
+    });
 
     // GET Provider by ID
     fastify.get("/insurance/provider/:id", {
@@ -65,20 +69,6 @@ async function insuranceProviderRoutes(fastify, options) {
     // UPDATE Provider (Admin only)
     fastify.put("/insurance/provider/:id/update", {
         preHandler: [fastify.authenticate, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
-        schema: {
-            body: {
-                type: "object",
-                properties: {
-                    provider_name: { type: "string", maxLength: 255 },
-                    contact_phone: { type: "string", maxLength: 20 },
-                    contact_email: { type: "string", maxLength: 255 },
-                    website_url: { type: "string" },
-                    logo_url: { type: "string" },
-                    is_active: { type: "boolean" }
-                },
-                additionalProperties: false
-            }
-        }
     }, async (request, reply) => {
         await parseImageUpload(request);
         await redis.del("insurance:providers:list");

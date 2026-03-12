@@ -20,6 +20,24 @@ export const createInsurance = async (request, reply) => {
       policy_start_date
     } = request.body;
 
+    // ✅ Manual validation for required fields
+    if (!policy_holder_name || !policy_holder_relationship || !insurance_provider_id) {
+      return reply.code(400).send({
+        error: "policy_holder_name, policy_holder_relationship, and insurance_provider_id are required"
+      });
+    }
+
+    // ✅ Validate relationship value
+    const validRelationships = ["self", "spouse", "parent", "child", "other"];
+    if (!validRelationships.includes(policy_holder_relationship)) {
+      return reply.code(400).send({ error: "Invalid policy_holder_relationship value" });
+    }
+
+    // ✅ Validate date format (optional, if provided)
+    if (policy_start_date && isNaN(Date.parse(policy_start_date))) {
+      return reply.code(400).send({ error: "Invalid policy_start_date format" });
+    }
+
     let insurance_card_front_url = { url: "", publicId: "" };
     let insurance_card_back_url = { url: "", publicId: "" };
 

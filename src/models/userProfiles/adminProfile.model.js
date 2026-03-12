@@ -20,7 +20,7 @@ const adminProfileSchema = new mongoose.Schema({
     admin_level: {
         type: String,
         enum: ["super_admin", "org_admin", "moderator", "support_staff"],
-        required: true,
+        default: null,
         index: true
     },
 

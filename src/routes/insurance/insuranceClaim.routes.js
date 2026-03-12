@@ -3,89 +3,73 @@ import * as insuranceClaimController from "../../controllers/insurance/insurance
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
-import isOrgAdminOrSuperAdmin from "../../middleware/isAdmin.middleware.js"
+import isOrgAdminOrSuperAdmin from "../../middleware/isAdmin.middleware.js";
 
 export default async function insuranceClaimRoutes(fastify, options) {
     const redis = options.redis;
 
+    // CREATE Claim (Patients only)
     fastify.post("/insurance/claims/create", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: {
-            body: {
-                type: "object",
-                required: [
-                "claim_number",
-                "patient_insurance_id",
-                "patient_id",
-                "provider_id",
-                "insurance_provider_id",
-                "service_date",
-                "diagnosis_codes",
-                "procedure_codes",
-                "billed_amount"
-                ],
-                properties: {
-                    claim_number: { type: "string", maxLength: 50 },
-                    patient_insurance_id: { type: "string" },
-                    patient_id: { type: "string" },
-                    provider_id: { type: "string" },
-                    insurance_provider_id: { type: "string" },
-                    organization_id: { type: "string" },
-                    appointment_id: { type: "string" },
-                    service_date: { type: "string", format: "date-time" },
-                    diagnosis_codes: { type: "array", items: { type: "string" } },
-                    procedure_codes: { type: "array", items: { type: "string" } },
-                    billed_amount: { type: "number" }
-                }
-            }
-        },
-    }, insuranceClaimController.createClaim);
+    }, async (request, reply) => {
+        const result = await insuranceClaimController.createClaim(request, reply);
+        // Invalidate cache only on successful creation
+        if (reply.statusCode >= 200 && reply.statusCode < 300) {
+            await redis.del(`insurance:claims:${request.body.patient_id}`);
+        }
+        return result;
+    });
 
+    // LIST Claims by Patient (cache enabled)
     fastify.get("/insurance/claims/:patient_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: {
-            params: {
-                type: "object",
-                properties: { patient_id: { type: "string" } },
-                required: ["patient_id"]
-            }
-        },
-    }, insuranceClaimController.getPatientClaims);
+    }, async (request, reply) => {
+        const cacheKey = `insurance:claims:${request.params.patient_id}`;
+        const cachedClaims = await redis.get(cacheKey);
 
+        if (cachedClaims) {
+            console.log("=========== CACHED patient claims ===========");
+            return reply.code(200).send(JSON.parse(cachedClaims));
+        }
+
+        const claims = await insuranceClaimController.getPatientClaims(request, reply);
+        if (reply.sent || !claims) return;
+
+        await redis.set(cacheKey, JSON.stringify(claims), "EX", 3600);
+        console.log("=========== DB patient claims ===========");
+        return claims;
+    });
+
+    // GET Claim by ID (cache enabled)
     fastify.get("/insurance/claims/:id/one", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: {
-            params: {
-                type: "object",
-                properties: { id: { type: "string" } },
-                required: ["id"]
-            }
-        },
-    }, insuranceClaimController.getClaimById);
+    }, async (request, reply) => {
+        const cacheKey = `insurance:claim:${request.params.id}`;
+        const cachedClaim = await redis.get(cacheKey);
 
+        if (cachedClaim) {
+            console.log("=========== CACHED claim by ID ===========");
+            return reply.code(200).send(JSON.parse(cachedClaim));
+        }
+
+        const claim = await insuranceClaimController.getClaimById(request, reply);
+        if (reply.sent || !claim) return;
+
+        await redis.set(cacheKey, JSON.stringify(claim), "EX", 3600);
+        console.log("=========== DB claim by ID ===========");
+        return claim;
+    });
+
+    // UPDATE Claim Status (Admin only)
     fastify.patch("/insurance/claims/:id/status", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
-        schema: {
-            body: {
-                type: "object",
-                required: ["claim_status"],
-                properties: {
-                    claim_status: {
-                        type: "string",
-                        enum: [
-                        "submitted",
-                        "pending",
-                        "approved",
-                        "partially_approved",
-                        "denied",
-                        "appealed"
-                        ]
-                    },
-                    denial_reason: { type: "string" },
-                    appeal_date: { type: "string", format: "date-time" },
-                    appeal_outcome: { type: "string" }
-                }
-            }
-        },
-    }, insuranceClaimController.updateClaimStatus);
+    }, async (request, reply) => {
+        const result = await insuranceClaimController.updateClaimStatus(request, reply);
+        // Invalidate cache after update
+        if (reply.statusCode >= 200 && reply.statusCode < 300) {
+            await redis.del(`insurance:claim:${request.params.id}`);
+            await redis.del(`insurance:claims:${request.body.patient_id}`);
+        }
+        return result;
+    });
 }

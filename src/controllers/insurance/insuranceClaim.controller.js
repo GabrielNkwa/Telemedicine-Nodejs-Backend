@@ -4,16 +4,25 @@ import UserRole from "../../models/users/userRole.model.js";
 import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
 import Appointment from "../../models/appointments/appointments.model.js"
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
-
+import PatientInsurance from "../../models/insurance/patientIns.model.js";
 
 export const createClaim = async (request, reply) => {
     try {
         const userId = request.user._id;
-        const { provider_id, appointment_id, patient_id } = request.body;
+        const { provider_id, appointment_id, patient_id, insurance_provider_id } = request.body;
 
         // Ensure the logged-in user is the provider
         if (userId.toString() !== provider_id.toString()) {
             return reply.code(403).send({ error: "Unauthorized" })
+        }
+
+        const patientInsurance = await PatientInsurance.findOne({
+            patient_id: patient_id,
+            insurance_provider_id: insurance_provider_id
+        })
+
+        if (!patientInsurance) {
+            return reply.code(404).send({ error: "insurance provider does not match" })
         }
 
         // Verify appointment exists and is completed
@@ -54,10 +63,7 @@ export const getPatientClaims = async (request, reply) => {
 
         // Find all claims for the given patient_id
         const claims = await InsuranceClaim.find({ patient_id: request.params.patient_id });
-        if (!claims || claims.length === 0) {
-            return reply.code(404).send({ error: "No claims found" });
-        }
-
+        
         // Check ownership: user must be either the patient or the provider for at least one claim
         const authorizedClaims = claims.filter(claim =>
             claim.patient_id.toString() === userId.toString() ||
@@ -66,6 +72,10 @@ export const getPatientClaims = async (request, reply) => {
 
         if (authorizedClaims.length === 0) {
             return reply.code(403).send({ error: "Unauthorized" });
+        }
+
+        if (!claims || claims.length === 0) {
+            return reply.code(404).send({ error: "No claims found" });
         }
 
         return reply.code(200).send(authorizedClaims);
@@ -97,7 +107,6 @@ export const getClaimById = async (request, reply) => {
         return reply.code(400).send({ error: err.message });
     }
 };
-
 
 export const updateClaimStatus = async (request, reply) => {
     try {

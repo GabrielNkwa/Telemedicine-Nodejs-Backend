@@ -111,6 +111,10 @@ export async function verifyAdminProfile(request, reply) {
     const { permissions, admin_level } = request.body;
     const { user_id } = request.params;
 
+    if (!permissions || !admin_level) {
+      return reply.code(403).send({ error: "Missing required fields" })
+    }
+
     const admin = await AdminProfile.findOne({ user_id: userId });
     if (!admin) {
       return reply.code(403).send({ error: "Admin profile required" });

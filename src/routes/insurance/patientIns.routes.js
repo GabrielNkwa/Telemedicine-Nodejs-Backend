@@ -11,24 +11,11 @@ async function patientInsuranceRoutes(fastify, options) {
     // CREATE (Patients only)
     fastify.post("/insurance/patient/create", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: {
-        body: {
-            type: "object",
-            required: ["policy_holder_name", "policy_holder_relationship", "insurance_provider_id"],
-            properties: {
-            policy_holder_name: { type: "string", maxLength: 255 },
-            policy_holder_relationship: { type: "string", enum: ["self", "spouse", "parent", "child", "other"] },
-            insurance_provider_id: { type: "string" },
-            policy_start_date: { type: "string", format: "date-time" }
-            },
-            additionalProperties: false
-        }
-        }
     }, async (request, reply) => {
         await parseImageUpload(request);
         await redis.del(`insurance:${request.user._id}:patient`);
         return PatientInsController.createInsurance(request, reply);
-    });
+    })
 
     // UPDATE (Patients + Admins, role-aware fields)
     fastify.put("/insurance/:id/update", {
