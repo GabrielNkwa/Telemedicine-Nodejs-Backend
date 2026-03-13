@@ -1,4 +1,7 @@
 import Medication from "../../models/presAndMeds/medications.model.js";
+import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
+import fs from "fs";
+import cloudinary from "cloudinary";
 
 // Fields allowed during creation and update
 const allowedFields = [
@@ -9,6 +12,7 @@ const allowedFields = [
   "controlled_substance_schedule",
   "forms_available",
   "strengths_available",
+  "image_url",
   "manufacturer",
   "description",
   "indications",
@@ -31,6 +35,16 @@ export async function createMedication(request, reply) {
   try {
     const safeBody = pickFields(request.body, allowedFields);
 
+    // handle multiple file uploads
+    let image_url = [];
+    if (request.files && request.files.length > 0) {
+      for (const file of request.files) {
+        const { url, publicId } = await uploadToCloudinary(file.path);
+        image_url.push({ url, publicId });
+        fs.unlinkSync(file.path); // cleanup temp file
+      }
+    }
+
     const medication = new Medication({
       ...safeBody,
       created_by: request.user._id
@@ -43,31 +57,6 @@ export async function createMedication(request, reply) {
     return reply.code(500).send({ error: "Internal server error" });
   }
 }
-
-// Get all medications
-export async function getMedications(request, reply) {
-    try {
-        return await Medication.find({ is_active: true });
-    } catch (err) {
-        request.log.error(err, "Failed to fetch medications");
-        return reply.code(500).send({ error: "Internal server error" });
-    }
-}
-
-// Get medication by ID
-export async function getMedicationById(request, reply) {
-    try {
-        const medication = await Medication.findOne({ medication_id: request.params.id });
-        if (!medication) {
-            return reply.code(404).send({ error: "medication not found" });
-        }
-        return medication;
-      } catch (err) {
-        request.log.error(err, "Failed to fetch medication");
-        return reply.code(500).send({ error: "Internal server error" });
-    }
-}
-
 
 // Update medication with ownership check
 export async function updateMedication(request, reply) {
@@ -83,6 +72,30 @@ export async function updateMedication(request, reply) {
     }
 
     const safeUpdates = pickFields(request.body, allowedFields);
+    
+    // handle new file uploads
+    if (request.files && request.files.length > 0) {
+      // delete old images if needed
+      for (const img of medication.image_url) {
+        if (img.publicId) {
+          try {
+            await cloudinary.v2.uploader.destroy(img.publicId);
+          } catch (err) {
+            request.log.warn(err, "Failed to delete old Cloudinary image");
+          }
+        }
+      }
+
+      // upload new images
+      let newImages = [];
+      for (const file of request.files) {
+        const { url, publicId } = await uploadToCloudinary(file.path);
+        newImages.push({ url, publicId });
+        fs.unlinkSync(file.path);
+      }
+      safeUpdates.image_url = newImages;
+    }
+    
     Object.assign(medication, safeUpdates);
 
     await medication.save();
@@ -91,6 +104,75 @@ export async function updateMedication(request, reply) {
     request.log.error(err, "Failed to update medication");
     return reply.code(500).send({ error: "Internal server error" });
   }
+}
+
+// Get medications with search + pagination
+export async function getMedications(request, reply) {
+  try {
+    const { search, page = 1, limit = 10 } = request.query || {};
+
+    // Base query: only active medications
+    let query = { is_active: true };
+
+    // Add search filter if provided
+    if (search) {
+      const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escapedSearch, "i");
+      query.$or = [
+        { medication_name: searchRegex },
+        { generic_name: searchRegex },
+        { brand_names: searchRegex },
+        { drug_class: searchRegex },
+        { manufacturer: searchRegex }
+      ];
+    }
+
+    // Pagination setup
+    const currentPage = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitPerPage = Math.min(Math.max(1, parseInt(String(limit), 10) || 10), 100);
+    const skip = (currentPage - 1) * limitPerPage;
+
+    // Count total
+    const totalMedications = await Medication.countDocuments(query);
+
+    // Fetch with pagination
+    const medications = await Medication.find(query)
+      .sort({ created_at: -1, _id: -1 })
+      .skip(skip)
+      .limit(limitPerPage);
+
+    const totalPages = Math.ceil(totalMedications / limitPerPage);
+
+    return {
+      data: medications,
+      pagination: {
+        page: currentPage,
+        limit: limitPerPage,
+        total: totalMedications,
+        totalPages,
+        nextPage: currentPage < totalPages ? currentPage + 1 : null,
+        prevPage: currentPage > 1 ? currentPage - 1 : null
+      }
+    };
+  } catch (err) {
+    request.log.error(err, "Failed to fetch medications");
+    return reply.code(500).send({ error: "Internal server error" });
+  }
+}
+
+
+// Get medication by ID
+export async function getMedicationById(request, reply) {
+    try {
+        const medication = await Medication.findOne({ medication_id: request.params.id });
+        if (!medication) {
+            return reply.code(404).send({ error: "medication not found" });
+        }
+        return medication;
+      } catch (err) {
+        request.log.error(err, "Failed to fetch medication");
+        return reply.code(500).send({ error: "Internal server error" });
+    }
 }
 
 // Delete medication with ownership check

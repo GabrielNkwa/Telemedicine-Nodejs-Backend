@@ -36,16 +36,7 @@ const wishlistSchema = new mongoose.Schema({
         }
     ],
 
-    created_at: {
-        type: Date,
-        default: Date.now
-    },
-
-    updated_at: {
-        type: Date,
-        default: Date.now
-    }
-}, { timestamps: false });
+}, { timestamps: true });
 
 wishlistSchema.pre("save", function() {
   this.updated_at = Date.now();

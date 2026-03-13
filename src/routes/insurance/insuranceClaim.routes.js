@@ -68,7 +68,6 @@ export default async function insuranceClaimRoutes(fastify, options) {
         // Invalidate cache after update
         if (reply.statusCode >= 200 && reply.statusCode < 300) {
             await redis.del(`insurance:claim:${request.params.id}`);
-            await redis.del(`insurance:claims:${request.body.patient_id}`);
             if (result?.patient_id) {
                 await redis.del(`insurance:claims:${result.patient_id}`);
             }

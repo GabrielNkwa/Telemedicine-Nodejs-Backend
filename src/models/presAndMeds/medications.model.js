@@ -31,6 +31,17 @@ const medicationSchema = new mongoose.Schema({
         index: true
     },
 
+    image_url: [{
+        url: { 
+            type: String, 
+            default: "", 
+        }, 
+        publicId: { 
+            type: String, 
+            default: "",  
+        }
+    }],
+
     brand_names: {
         type: [String], // Array of brand names
         default: []
@@ -117,7 +128,7 @@ const medicationSchema = new mongoose.Schema({
         default: Date.now
     }
 
-}, { timestamps: false }); // explicit created_at & updated_at fields
+}, { timestamps: true }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
 medicationSchema.pre("save", function() {
@@ -125,5 +136,16 @@ medicationSchema.pre("save", function() {
 });
 
 const Medication = mongoose.model("Medication", medicationSchema);
+
+medicationSchema.set("toJSON", {
+    transform: (doc, ret) => {
+        if (Array.isArray(ret.image_url)) {
+            ret.image_url = ret.image_url.map(img => {
+                const { publicId, ...rest } = img;
+                return rest;
+            });
+        }
+    }
+})
 
 export default Medication;

@@ -15,14 +15,14 @@ import {getOrgCheck} from "../../middleware/getOrganization.middleware.js"
 export default async function medicationInventoryRoutes(fastify, option) {
     const redis = option.redis;
 
-    fastify.post("/organizations/:organization_id/inventory/create", {
+    fastify.post("/medications/:organization_id/inventory/create", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, getOrgCheck, dataAccessLogger]
     }, async (request, reply) => {
         await redis.del(`org:${request.params.organization_id}:inventory`);
         return createInventory(request, reply);
     });
 
-    fastify.get("/organizations/:organization_id/inventory", {
+    fastify.get("/medications/:organization_id/inventory", {
         preHandler: [fastify.authenticate, dataAccessLogger]
     }, async (request, reply) => {
         const cacheKey = `org:${request.params.organization_id}:inventory`;
@@ -45,7 +45,7 @@ export default async function medicationInventoryRoutes(fastify, option) {
         return inventories;
     });
 
-    fastify.get("/organizations/:organization_id/inventory/:id", {
+    fastify.get("/medications/:organization_id/inventory/:id", {
         preHandler: [fastify.authenticate, dataAccessLogger]
     }, async (request, reply) => {
         const cacheKey = `inventory:${request.params.id}`;
@@ -66,7 +66,7 @@ export default async function medicationInventoryRoutes(fastify, option) {
         return inventory;
     });
 
-    fastify.put("/organizations/:organization_id/inventory/:id/update", {
+    fastify.put("/medications/:organization_id/inventory/:id/update", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger]
     }, async (request, reply) => {
         const result = await updateInventory(request, reply);
@@ -77,7 +77,7 @@ export default async function medicationInventoryRoutes(fastify, option) {
         return result;
     });
 
-    fastify.delete("/organizations/:organization_id/inventory/:id/delete", {
+    fastify.delete("/medications/:organization_id/inventory/:id/delete", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger]
     }, async (request, reply) => {
         const result = await deleteInventory(request, reply);

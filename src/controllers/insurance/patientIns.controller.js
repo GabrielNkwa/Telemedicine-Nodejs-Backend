@@ -5,6 +5,7 @@ import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import cloudinary from "cloudinary";
 import fs from "fs"
 import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
+import PatientProfile from "../../models/userProfiles/patientProfile.model.js"
 
 export const createInsurance = async (request, reply) => {
   try {
@@ -88,6 +89,11 @@ export const updateInsurance = async (request, reply) => {
       return reply.code(403).send({ error: "User role not found" });
     }
 
+    // Only patients and admins can update insurance records
+    if (role.role_type !== "patient" && role.role_type !== "admin") {
+      return reply.code(403).send({ error: "Unauthorized to update insurance records" });
+    }
+
     // ✅ Manual validation
     const {
       policy_holder_name,
@@ -107,6 +113,16 @@ export const updateInsurance = async (request, reply) => {
 
     // Patient-only validation
     if (role.role_type === "patient") {
+      const patientProfile = await PatientProfile.findOne({ user_id: userId })
+
+      if (!patientProfile) {
+        return reply.code(400).send({ error: "Profile required" })
+      }
+
+      if (existingPatientInsurance.patient_id.toString() !== patientProfile._id.toString()) {
+        return reply.code(403).send({ error: "You can only update your own insurance records" });
+      }
+
       if (policy_holder_relationship && !["self", "spouse", "parent", "child", "other"].includes(policy_holder_relationship)) {
         return reply.code(400).send({ error: "Invalid policy_holder_relationship value" });
       }
@@ -164,9 +180,32 @@ export const updateInsurance = async (request, reply) => {
       await fs.promises.unlink(request.file.path).catch(() => {});
     }
 
+    // Build update object from allowed fields only
+    const allowedPatientFields = ["policy_holder_name", "policy_holder_relationship", "policy_start_date", "policy_end_date", "is_primary"];
+    const allowedAdminFields = ["copay_amount", "deductible_amount", "deductible_met_amount", "out_of_pocket_max", "out_of_pocket_spent", "coverage_details", "is_verified", "verified_at"];
+    
+    const updateFields = {};
+    const allowedFields = role.role_type === "admin" 
+      ? [...allowedPatientFields, ...allowedAdminFields] 
+      : allowedPatientFields;
+    
+    for (const field of allowedFields) {
+      if (request.body[field] !== undefined) {
+        updateFields[field] = request.body[field];
+      }
+    }
+    
+    // Add file upload fields if present
+    if (request.body.insurance_card_front_url) {
+      updateFields.insurance_card_front_url = request.body.insurance_card_front_url;
+    }
+    if (request.body.insurance_card_back_url) {
+      updateFields.insurance_card_back_url = request.body.insurance_card_back_url;
+    }  
+
     const insurance = await PatientInsurance.findByIdAndUpdate(
       request.params.id,
-      request.body,
+      updateFields,
       { new: true }
     );
 

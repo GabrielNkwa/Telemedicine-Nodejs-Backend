@@ -10,13 +10,13 @@ export const addToCart = async (request, reply) => {
             return reply.code(400).send({ error: "Missing required fields" });
         }
 
-        if (!quantity || quantity < 1) {
+        if (quantity < 1) {
             return reply.code(400).send({ error: "Quantity must be at least 1" });
         }
 
         let cart = await Cart.findOne({ user_id: userId, status: "active" });
         if (!cart) {
-        cart = new Cart({ user_id: userId, items: [] });
+        cart = new Cart({ user_id: userId, items: [], status: "active" });
         }
 
         cart.items.push({ inventory_id, medication_id, quantity, unit_price });
@@ -69,7 +69,7 @@ export const getCart = async (request, reply) => {
         const cart = await Cart.findOne({ user_id: userId, status: "active" }).populate("items.medication_id");
         
         if (!cart) {
-            return reply.code(404).send({ error: "Carts not found" });
+            return reply.code(404).send({ error: "Cart not found" });
         }
         return cart;
     } catch (err) {

@@ -1,7 +1,5 @@
 // controllers/insuranceClaimController.js
 import InsuranceClaim from "../../models/insurance/insuranceClaims.model.js";
-import UserRole from "../../models/users/userRole.model.js";
-import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
 import Appointment from "../../models/appointments/appointments.model.js"
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 import PatientInsurance from "../../models/insurance/patientIns.model.js";

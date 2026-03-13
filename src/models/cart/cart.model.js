@@ -6,7 +6,6 @@ const cartSchema = new mongoose.Schema({
         type: String,
         default: uuidv4,
         unique: true,
-        index: true,
         required: true
     },
 
@@ -51,16 +50,7 @@ const cartSchema = new mongoose.Schema({
         default: "active"
     },
 
-    created_at: {
-        type: Date,
-        default: Date.now
-    },
-
-    updated_at: {
-        type: Date,
-        default: Date.now
-    }
-}, { timestamps: false });
+}, { timestamps: true });
 
 cartSchema.pre("save", function() {
     this.updated_at = Date.now();

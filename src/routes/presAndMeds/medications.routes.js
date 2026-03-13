@@ -10,6 +10,7 @@ import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import checkIfUserHasOrganization from "../../middleware/checkOrg.middleware.js"
+import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 
 export default async function medicationRoutes(fastify, option) {
   const redis = option.redis;
@@ -17,6 +18,7 @@ export default async function medicationRoutes(fastify, option) {
   fastify.post("/medications/create", {
     preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
   }, async (request, reply) => {
+    await parseImageUpload(request)
     const result = await createMedication(request, reply);
     if (reply.statusCode === 201) {
       await redis.del("medications:all");
@@ -27,23 +29,38 @@ export default async function medicationRoutes(fastify, option) {
   fastify.get("/medications/all", {
     preHandler: [fastify.authenticate, dataAccessLogger]
   }, async (request, reply) => {
-    const cacheKey = "medications:all";
+    const queryKeys = Object.keys(request.query || {});
+    const isSearch = queryKeys.includes("search");
 
+    // If it's a search query, skip cache entirely
+    if (isSearch) {
+      const medications = await getMedications(request, reply);
+      console.log("=========== DB MEDICATIONS (SEARCH) ===========");
+      console.log(medications);
+      return medications;
+    }
+
+    const filterKey = queryKeys.length > 0 ? queryKeys.join("_") : "all";
+    const cacheKey = `medications:${filterKey}`;
+
+    // Try cache first
     const cachedMeds = await redis.get(cacheKey);
     if (cachedMeds) {
-      console.log("============================ CACHED MEDICATIONS ==============================");
+      console.log("=========== CACHED MEDICATIONS ===========");
       console.log(JSON.parse(cachedMeds));
       return reply.code(200).send(JSON.parse(cachedMeds));
     }
 
+    // Otherwise fetch from DB
     const medications = await getMedications(request, reply);
-    if (medications) {
-      await redis.set(cacheKey, JSON.stringify(medications), "EX", 3600);
-      console.log("============================ DB MEDICATIONS ==============================");
-      console.log(medications);
-    }
+    console.log("=========== DB MEDICATIONS ===========");
+    console.log(medications);
+
+    // Cache for 1 hour
+    await redis.set(cacheKey, JSON.stringify(medications), "EX", 3600);
     return medications;
   });
+
 
   fastify.get("/medications/:id", {
     preHandler: [fastify.authenticate, dataAccessLogger]
@@ -69,6 +86,7 @@ export default async function medicationRoutes(fastify, option) {
   fastify.put("/medications/:id/update", {
     preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
   }, async (request, reply) => {
+    await parseImageUpload(request)
     await redis.del(`medication:${request.params.id}`);
     await redis.del("medications:all");
     return updateMedication(request, reply);

@@ -12,9 +12,7 @@ export default async function cartRoutes(fastify, options) {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
     }, async (request, reply) => {
         const result = await cartController.addToCart(request, reply);
-        if (reply.statusCode >= 200 && reply.statusCode < 300) {
-            await redis.del(`cart:${request.user._id}`);
-        }
+        await redis.del(`cart:${request.user._id}`);
         return result;
     });
 
