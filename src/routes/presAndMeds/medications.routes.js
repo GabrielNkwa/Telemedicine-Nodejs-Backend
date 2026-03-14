@@ -31,9 +31,9 @@ export default async function medicationRoutes(fastify, option) {
   }, async (request, reply) => {
     await parseImageUpload(request)
     const result = await createMedication(request, reply);
-    await invalidateMedicationCaches(redis);
     if (reply.statusCode === 201) {
       await redis.del("medications:all");
+      await invalidateMedicationCaches(redis);
     }
     return result;
   });
@@ -98,19 +98,22 @@ export default async function medicationRoutes(fastify, option) {
   fastify.put("/medications/:id/update", {
     preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
   }, async (request, reply) => {
-    await parseImageUpload(request)
-    await redis.del(`medication:${request.params.id}`);
-    await redis.del("medications:all");
-    await invalidateMedicationCaches(redis);
-    return updateMedication(request, reply);
+    const result = await updateMedication(request, reply);
+    if (reply.statusCode === 200) {
+      await redis.del(`medication:${request.params.id}`);
+      await invalidateMedicationCaches(redis);
+    }
+    return result;
   });
 
   fastify.delete("/medications/:id/delete", {
     preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
   }, async (request, reply) => {
-    await redis.del(`medication:${request.params.id}`);
-    await redis.del("medications:all");
-    await invalidateMedicationCaches(redis);
-    return deleteMedication(request, reply);
+    const result = await deleteMedication(request, reply);
+    if (reply.statusCode === 204) {
+      await redis.del(`medication:${request.params.id}`);
+      await invalidateMedicationCaches(redis);
+    }
+    return result;
   });
 }
