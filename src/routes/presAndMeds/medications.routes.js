@@ -12,6 +12,17 @@ import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import checkIfUserHasOrganization from "../../middleware/checkOrg.middleware.js"
 import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 
+async function invalidateMedicationCaches(redis) {
+  const stream = redis.scanStream({ match: "medications:*" });
+  const keys = [];
+  for await (const resultKeys of stream) {
+    keys.push(...resultKeys);
+  }
+  if (keys.length > 0) {
+    await redis.del(keys);
+  }
+}
+
 export default async function medicationRoutes(fastify, option) {
   const redis = option.redis;
 
@@ -20,6 +31,7 @@ export default async function medicationRoutes(fastify, option) {
   }, async (request, reply) => {
     await parseImageUpload(request)
     const result = await createMedication(request, reply);
+    await invalidateMedicationCaches(redis);
     if (reply.statusCode === 201) {
       await redis.del("medications:all");
     }
@@ -89,6 +101,7 @@ export default async function medicationRoutes(fastify, option) {
     await parseImageUpload(request)
     await redis.del(`medication:${request.params.id}`);
     await redis.del("medications:all");
+    await invalidateMedicationCaches(redis);
     return updateMedication(request, reply);
   });
 
@@ -97,6 +110,7 @@ export default async function medicationRoutes(fastify, option) {
   }, async (request, reply) => {
     await redis.del(`medication:${request.params.id}`);
     await redis.del("medications:all");
+    await invalidateMedicationCaches(redis);
     return deleteMedication(request, reply);
   });
 }

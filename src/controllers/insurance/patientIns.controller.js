@@ -5,7 +5,6 @@ import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import cloudinary from "cloudinary";
 import fs from "fs"
 import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
-import PatientProfile from "../../models/userProfiles/patientProfile.model.js"
 
 export const createInsurance = async (request, reply) => {
   try {
@@ -84,7 +83,12 @@ export const updateInsurance = async (request, reply) => {
       return reply.code(404).send({ error: "Insurance record not found" });
     }
 
-    const role = await UserRole.findOne({ user_id: userId });
+    const role = await UserRole.findOne({
+      user_id: userId,
+      role_status: "active",
+      role_type: { $in: ["patient", "admin"] }
+    });
+    
     if (!role) {
       return reply.code(403).send({ error: "User role not found" });
     }

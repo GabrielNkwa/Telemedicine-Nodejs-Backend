@@ -12,7 +12,6 @@ const allowedFields = [
   "controlled_substance_schedule",
   "forms_available",
   "strengths_available",
-  "image_url",
   "manufacturer",
   "description",
   "indications",
@@ -37,8 +36,8 @@ export async function createMedication(request, reply) {
 
     // handle multiple file uploads
     let image_url = [];
-    if (request.files && request.files.length > 0) {
-      for (const file of request.files) {
+    if (request.file && request.file.length > 0) {
+      for (const file of request.file) {
         const { url, publicId } = await uploadToCloudinary(file.path);
         image_url.push({ url, publicId });
         fs.unlinkSync(file.path); // cleanup temp file
@@ -47,6 +46,7 @@ export async function createMedication(request, reply) {
 
     const medication = new Medication({
       ...safeBody,
+      image_url,
       created_by: request.user._id
     });
 
@@ -74,7 +74,7 @@ export async function updateMedication(request, reply) {
     const safeUpdates = pickFields(request.body, allowedFields);
     
     // handle new file uploads
-    if (request.files && request.files.length > 0) {
+    if (request.file && request.file.length > 0) {
       // delete old images if needed
       for (const img of medication.image_url) {
         if (img.publicId) {
@@ -88,7 +88,7 @@ export async function updateMedication(request, reply) {
 
       // upload new images
       let newImages = [];
-      for (const file of request.files) {
+      for (const file of request.file) {
         const { url, publicId } = await uploadToCloudinary(file.path);
         newImages.push({ url, publicId });
         fs.unlinkSync(file.path);

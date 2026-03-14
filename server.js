@@ -28,7 +28,7 @@ import organizationRoutes from './src/routes/organizations/organization.route.js
 import organizationDepartmentRoutes from './src/routes/organizations/orgDepartent.routes.js';
 import organizationMemberRoutes from './src/routes/organizations/orgMembers.routes.js';
 
-// Profile Routes
+// User's Profile Routes
 import doctorProfileRoutes from './src/routes/users/doctorProfile.routes.js';
 import counselorProfileRoutes from './src/routes/users/counselorProfile.routes.js';
 import nurseProfileRoutes from "./src/routes/users/nurseProfile.routes.js"
