@@ -22,7 +22,7 @@ export default async function orgPermRoutes(fastify, option) {
 
         // Otherwise fetch fom DB
         const orgPermissions = await orgPermController.getOrgPermissions(request, reply);
-        if (!orgPermissions) return;
+        if (reply.statusCode >= 400) return;
         // Cache for 1 hour
         await redis.set(cacheKey, JSON.stringify(orgPermissions), "EX", 3600);
         console.log("================ DB org Permissions ===================");
@@ -38,14 +38,14 @@ export default async function orgPermRoutes(fastify, option) {
         return orgPermController.createPermission(request, reply);
     });
 
-    fastify.delete("/admin/permissions/delete/org", { 
+    fastify.delete("/admin/permissions/delete/org/:id", { 
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger] 
     }, async (request, reply) => {
         await redis.del(`orgPermissions:all`)
         return orgPermController.deletePermission(request, reply);
     })
 
-    fastify.put("/admin/permissions/update/org", { 
+    fastify.put("/admin/permissions/update/org/:id", { 
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger] 
     }, async (request, reply) => {
         await redis.del(`orgPermissions:all`)

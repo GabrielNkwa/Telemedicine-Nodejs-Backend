@@ -7,7 +7,7 @@
 //   "status": "active"
 // }
 
-
+import { validateOrgPermissions } from "../../utils/orgPermValidator.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 import Organization from "../../models/organizations/organization.model.js";
 
@@ -15,21 +15,42 @@ import Organization from "../../models/organizations/organization.model.js";
 export const createMember = async (request, reply) => {
     try {
         const userId = request.user._id;
-        const { organization_id, user_id, role_in_organization, employment_type, status, permissions } = request.body;
+        const { organization_id } = request.params;
+        const { user_id, role_in_organization, employment_type, status, permissions } = request.body;
 
         // Verify organization belongs to the authenticated user
-        const organization = await Organization.findOne({ _id: organization_id, created_by: userId });
+        const organization = await Organization.findOne({ 
+            _id: organization_id, 
+            created_by: userId 
+        });
+
+        const org_member = await OrganizationMember.findOne({
+            organization_id: organization_id,
+            user_id: userId
+        });
+
         if (!organization) {
-        return reply.code(403).send({ error: "Not authorized to add members to this organization" });
+            if (!org_member || !org_member.permissions.includes("add_org_member")) {
+                return reply.code(403).send({ error: "You are not authorized to add members to organization ." });
+            }
+        }
+
+        const memberExists = OrganizationMember.findOne({
+            organization_id: organization_id,
+            user_id: user_id
+        });
+
+        if (memberExists) {
+            return reply.code(400).send({ error: "User already a member" })
         }
 
         const member = new OrganizationMember({
-        organization_id,
-        user_id,
-        role_in_organization,
-        employment_type,
-        status,
-        permissions
+            organization_id,
+            user_id,
+            role_in_organization,
+            employment_type,
+            status,
+            permissions
         });
 
         await member.save();
@@ -45,9 +66,21 @@ export const getMembers = async (request, reply) => {
         const { organization_id } = request.params;
         const userId = request.user._id;
 
-        const organization = await Organization.findOne({ _id: organization_id, created_by: userId });
+        // Verify organization belongs to the authenticated user
+        const organization = await Organization.findOne({ 
+            _id: organization_id, 
+            created_by: userId 
+        });
+
+        const org_member = await OrganizationMember.findOne({
+            organization_id: organization_id,
+            user_id: userId
+        });
+
         if (!organization) {
-        return reply.code(403).send({ error: "Not authorized to view members of this organization" });
+            if (!org_member || !org_member.permissions.includes("view_org_members")) {
+                return reply.code(403).send({ error: "You are not authorized to view members of the organization." });
+            }
         }
 
         const members = await OrganizationMember.find({ organization_id });
@@ -60,17 +93,28 @@ export const getMembers = async (request, reply) => {
 // Get a single member
 export const getMemberById = async (request, reply) => {
     try {
-        const { id } = request.params;
-        const { organization_id } = request.params;
+        const { user_id, organization_id } = request.params;
         const userId = request.user._id;
 
-        const organization = await Organization.findOne({ _id: organization_id, created_by: userId });
+        // Verify organization belongs to the authenticated user
+        const organization = await Organization.findOne({ 
+            _id: organization_id, 
+            created_by: userId 
+        });
+
+        const org_member = await OrganizationMember.findOne({
+            organization_id: organization_id,
+            user_id: userId
+        });
+
         if (!organization) {
-        return reply.code(403).send({ error: "Not authorized to view members of this organization" });
+            if (!org_member || !org_member.permissions.includes("view_org_members")) {
+                return reply.code(403).send({ error: "You are not authorized to view members of this organization." });
+            }
         }
         
         const member = await OrganizationMember
-            .findOne({ _id: id, organization_id })
+            .findOne({ user_id: user_id, organization_id })
             .populate("user_id", "name email");
 
         if (!member) {
@@ -86,18 +130,30 @@ export const getMemberById = async (request, reply) => {
 // Update a member
 export const updateMember = async (request, reply) => {
     try {
-        const { id } = request.params;
         const data = request.body;
-        const { organization_id } = request.params;
+        const { organization_id, user_id } = request.params;
         const userId = request.user._id;
 
-        const organization = await Organization.findOne({ _id: organization_id, created_by: userId });
+        // Verify organization belongs to the authenticated user
+        const organization = await Organization.findOne({ 
+            _id: organization_id, 
+            created_by: userId 
+        });
+
+        const org_member = await OrganizationMember.findOne({
+            user_id: user_id,
+            organization_id: organization_id,
+            user_id: userId
+        });
+
         if (!organization) {
-        return reply.code(403).send({ error: "Not authorized to update members of this organization" });
+            if (!org_member || !org_member.permissions.includes("update_org_member")) {
+                return reply.code(403).send({ error: "You are not authorized to update an organization member." });
+            }
         }
 
         const updatedMember = await OrganizationMember.findOneAndUpdate(
-            { _id: id, organization_id },
+            { user_id: user_id, organization_id },
             data,
             { new: true, runValidators: true }
         );
@@ -115,16 +171,30 @@ export const updateMember = async (request, reply) => {
 // Delete a member
 export const deleteMember = async (request, reply) => {
     try {
-        const { id } = request.params;
-        const { organization_id } = request.params;
+        const { organization_id, user_id } = request.params;
         const userId = request.user._id;
 
-        const organization = await Organization.findOne({ _id: organization_id, created_by: userId });
+        // Verify organization belongs to the authenticated user
+        const organization = await Organization.findOne({ 
+            _id: organization_id, 
+            created_by: userId 
+        });
+
+        const org_member = await OrganizationMember.findOne({
+            organization_id: organization_id,
+            user_id: userId
+        });
+
         if (!organization) {
-        return reply.code(403).send({ error: "Not authorized to delete members of this organization" });
+            if (!org_member || !org_member.permissions.includes("delete_org_member")) {
+                return reply.code(403).send({ error: "You are not authorized to delete a member of this organization ." });
+            }
         }
 
-        const deletedMember = await OrganizationMember.findOneAndDelete({ _id: id, organization_id });
+        const deletedMember = await OrganizationMember.findOneAndDelete({ 
+            user_id: user_id, 
+            organization_id 
+        });
 
         if (!deletedMember) {
         return reply.code(404).send({ error: "Member not found" });
@@ -134,4 +204,104 @@ export const deleteMember = async (request, reply) => {
     } catch (error) {
         reply.code(500).send({ error: error.message });
     }
+};
+
+export const updatePermissions = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+    const { organization_id, user_id } = request.params;
+    const { permissions } = request.body;
+
+    // Verify organization belongs to the authenticated user
+    const organization = await Organization.findOne({ 
+        _id: organization_id, 
+        created_by: userId 
+    });
+
+    const org_member = await OrganizationMember.findOne({
+        organization_id: organization_id,
+        user_id: userId
+    });
+
+    if (!organization) {
+        if (!org_member || !org_member.permissions.includes("update_org_member_permissions")) {
+            return reply.code(403).send({ error: "You are not authorized to update organization member permissions." });
+        }
+    }
+
+    if (!Array.isArray(permissions)) {
+      return reply.code(400).send({ error: "permissions must be an array" });
+    }
+
+    // ✅ Validate incoming permissions against AdminPermission collection
+    if (permissions && permissions.length > 0) {
+      try {
+        await validateOrgPermissions(permissions)
+      } catch (error) {
+        return reply.code(400).send({ error: error.message });
+      }
+    }
+
+    const updatedOrgMemberPerm = await OrganizationMember.findOneAndUpdate(
+      { user_id },
+      { $addToSet: { permissions: { $each: permissions } } },
+      { new: true }
+    );
+
+    if (!updatedOrgMemberPerm) return reply.code(404).send({ error: 'Organization member not found' });
+    reply.send({ message: 'Permissions updated', updatedOrgMemberPerm });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: 'Internal Server Error' });
+  }
+};
+
+export const removePermissions = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+    const { organization_id, user_id } = request.params;
+    const { permissions } = request.body;
+    
+    // Verify organization belongs to the authenticated user
+    const organization = await Organization.findOne({ 
+        _id: organization_id, 
+        created_by: userId 
+    });
+
+    const org_member = await OrganizationMember.findOne({
+        organization_id: organization_id,
+        user_id: userId
+    });
+
+    if (!organization) {
+        if (!org_member || !org_member.permissions.includes("remove_org_member_permissions")) {
+            return reply.code(403).send({ error: "You are not authorized to remove organization member permissions." });
+        }
+    }
+
+    if (!Array.isArray(permissions)) {
+      return reply.code(400).send({ error: "permissions must be an array" });
+    }
+
+    // ✅ Validate incoming permissions against AdminPermission collection
+    if (permissions && permissions.length > 0) {
+      try {
+        await validateOrgPermissions(permissions)
+      } catch (error) {
+        return reply.code(400).send({ error: error.message });
+      }
+    }
+
+    const removedOrgMemberPerm = await OrganizationMember.findOneAndUpdate(
+      { user_id },
+      { $pullAll: { permissions } },   // ✅ remove one or many
+      { new: true }
+    );
+
+    if (!removedOrgMemberPerm) return reply.code(404).send({ error: "Organization member not found" });
+    reply.send({ message: "Permissions updated", removedOrgMemberPerm });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Internal Server Error" });
+  }
 };

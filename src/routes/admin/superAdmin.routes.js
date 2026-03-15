@@ -45,7 +45,7 @@ export default async function superAdminRoutes(fastify, option) {
         return superAdminController.deletePermission(request, reply);
     })
 
-    fastify.put("/admin/permissions/update/app", { 
+    fastify.put("/admin/permissions/update/app/:id", { 
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger] 
     }, async (request, reply) => {
         await redis.del(`appPermissions:all`)

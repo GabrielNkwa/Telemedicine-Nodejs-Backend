@@ -98,6 +98,7 @@ export default async function medicationRoutes(fastify, option) {
   fastify.put("/medications/:id/update", {
     preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
   }, async (request, reply) => {
+    await parseImageUpload(request);
     const result = await updateMedication(request, reply);
     if (reply.statusCode === 200) {
       await redis.del(`medication:${request.params.id}`);

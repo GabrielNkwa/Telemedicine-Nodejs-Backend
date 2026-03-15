@@ -7,7 +7,7 @@ const orgPermSchema = new mongoose.Schema({
 
 // Prevent OverwriteModelError
 const OrgPermission =
-  mongoose.models.AdminPermission ||
+  mongoose.models.OrgPermission ||
   mongoose.model("OrgPermission", orgPermSchema);
 
 export default OrgPermission;

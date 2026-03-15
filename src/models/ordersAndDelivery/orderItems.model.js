@@ -70,13 +70,7 @@ const orderItemSchema = new mongoose.Schema({
         index: true
     }
 
-}, { timestamps: true }); // explicit created_at field
-
-// Indexes
-orderItemSchema.index({ order_id: 1 });
-orderItemSchema.index({ prescription_item_id: 1 });
-orderItemSchema.index({ medication_id: 1 });
-orderItemSchema.index({ status: 1 });
+}, { timestamps: true });
 
 const OrderItem = mongoose.model("OrderItem", orderItemSchema);
 

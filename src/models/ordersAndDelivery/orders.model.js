@@ -20,7 +20,7 @@ const orderSchema = new mongoose.Schema({
 
     customer_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User", // foreign key reference to User model
+        ref: "User", // foreign key reference to user model
         required: true,
         index: true
     },
@@ -131,31 +131,22 @@ const orderSchema = new mongoose.Schema({
     },
 
     platform_fee_percentage: {
-    type: Number,
-    default: 10 // e.g., 10%
+        type: Number,
+        default: 10 // e.g., 10%
     },
 
     platform_fee: {
-    type: Number,
-    required: true
+        type: Number,
+        required: true
     },
 
     vendor_payout: {
-    type: Number,
-    required: true
+        type: Number,
+        required: true
     },
 
 
-}, { timestamps: true }); // explicit created_at & updated_at fields
-
-// Indexes
-orderSchema.index({ order_number: 1 }, { unique: true });
-orderSchema.index({ patient_id: 1 });
-orderSchema.index({ prescription_id: 1 });
-orderSchema.index({ pharmacy_id: 1 });
-orderSchema.index({ order_status: 1 });
-orderSchema.index({ payment_status: 1 });
-orderSchema.index({ created_at: 1 });
+}, { timestamps: true }); 
 
 const Order = mongoose.model("Order", orderSchema);
 
