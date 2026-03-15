@@ -68,14 +68,9 @@ const orderItemSchema = new mongoose.Schema({
         enum: ["pending", "dispensed", "out_of_stock", "cancelled"],
         required: true,
         index: true
-    },
-
-    created_at: {
-        type: Date,
-        default: Date.now
     }
 
-}, { timestamps: false }); // explicit created_at field
+}, { timestamps: true }); // explicit created_at field
 
 // Indexes
 orderItemSchema.index({ order_id: 1 });

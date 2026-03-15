@@ -18,9 +18,9 @@ const orderSchema = new mongoose.Schema({
         index: true
     },
 
-    patient_id: {
+    customer_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "PatientProfile", // foreign key reference to PatientProfile model
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },
@@ -130,23 +130,23 @@ const orderSchema = new mongoose.Schema({
         default: null
     },
 
-    created_at: {
-        type: Date,
-        default: Date.now,
-        index: true
+    platform_fee_percentage: {
+    type: Number,
+    default: 10 // e.g., 10%
     },
 
-    updated_at: {
-        type: Date,
-        default: Date.now
-    }
+    platform_fee: {
+    type: Number,
+    required: true
+    },
 
-}, { timestamps: false }); // explicit created_at & updated_at fields
+    vendor_payout: {
+    type: Number,
+    required: true
+    },
 
-// Middleware to auto-update `updated_at`
-orderSchema.pre("save", function() {
-    this.updated_at = Date.now();
-});
+
+}, { timestamps: true }); // explicit created_at & updated_at fields
 
 // Indexes
 orderSchema.index({ order_number: 1 }, { unique: true });
