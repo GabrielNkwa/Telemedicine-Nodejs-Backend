@@ -52,9 +52,5 @@ const cartSchema = new mongoose.Schema({
 
 }, { timestamps: true });
 
-cartSchema.pre("save", function() {
-    this.updated_at = Date.now();
-});
-
 const Cart = mongoose.model("Cart", cartSchema);
 export default Cart;

@@ -23,7 +23,7 @@ export const createDepartment = async (request, reply) => {
     const userId = request.user._id;
     const organization_id = request.organization_id;
 
-    const org_owner = await Organization.findOe({ 
+    const org_owner = await Organization.findOne({ 
       _id: organization_id,
       created_by: userId 
     })
@@ -63,7 +63,7 @@ export const getDepartments = async (request, reply) => {
       return reply.code(400).send({ error: "Missing required field: organization_id" })
     }
 
-    const org_owner = await Organization.findOe({ 
+    const org_owner = await Organization.findOne({ 
       _id: organization_id,
       created_by: userId 
     })
@@ -133,18 +133,19 @@ export const updateDepartment = async (request, reply) => {
     // First verify the department belongs to the user's organization
     const {id} = request.params;
     const userId = request.user.id;
+    const organization_id = request.organization_id;
 
     if (!id) {
       return reply.code(400).send({ error: "Missing required field: organization id" })
     }
 
     const org_owner = await Organization.findOe({ 
-      _id: id,
+      _id: organization_id,
       created_by: userId 
     })
 
     const org_member = await OrganizationMember.findOne({ 
-      organization_id: id,
+      organization_id,
       user_id: userId 
     })
 
@@ -154,7 +155,7 @@ export const updateDepartment = async (request, reply) => {
         }
     }
 
-    const department = await OrganizationDepartment.findById({_id: id})
+    const department = await OrganizationDepartment.findById(id)
     
     if (!department) {
       return reply.code(404).send({ error: "Department not found" });
@@ -174,9 +175,9 @@ export const updateDepartment = async (request, reply) => {
       }
     }
 
-    const updatedDepartment = await OrganizationDepartment.findByIdAndUpdate(
-      request.params.id,
-      { $set: updateData, updated_at: Date.now() },
+    const updatedDepartment = await OrganizationDepartment.findOneAndUpdate(
+      { _id: id, organization_id: request.organization_id },
+      { $set: { ...updateData, updated_at: Date.now() } },
       { new: true, runValidators: true }
     );
     
@@ -222,9 +223,15 @@ export const deleteDepartment = async (request, reply) => {
       return reply.code(403).send({ error: "Not authorized to delete this department" });
     }
     
-    const deletedDepartment = await OrganizationDepartment.findByIdAndDelete(request.params.id);
-    
-    reply.send({ message: "Department deleted successfully" });
+    const deletedDepartment = await OrganizationDepartment.findOneAndDelete({
+      _id: id,
+      organization_id: request.organization_id,
+    });
+
+    reply.code(200).send({ 
+      message: "Department deleted successfully" ,
+      deletedDepartment
+    });
   } catch (error) {
     reply.code(500).send({ error: error.message });
   }

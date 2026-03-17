@@ -3,9 +3,9 @@ import OrganizationMember from "../models/organizations/orgMember.model.js"
 
 export async function checkOrganization(request, reply) {
   try {
-    const userId = request.user._id; // comes from fastify.authenticate (JWT payload)
+    const userId = request.user._id; 
 
-    const {organization_id} =  request.body;
+    const {organization_id} =  request.body || request.params;
 
     if (!organization_id) {
       return reply.code(400).send({ error: "Organization ID is required" });

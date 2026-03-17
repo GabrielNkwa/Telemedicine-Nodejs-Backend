@@ -292,7 +292,7 @@ export const removePermissions = async (request, reply) => {
         }
 
         const removedOrgMemberPerm = await OrganizationMember.findOneAndUpdate(
-            { user_id },
+            { organization_id, user_id },
             { $pullAll: { permissions } },   // ✅ remove one or many
             { new: true }
         );

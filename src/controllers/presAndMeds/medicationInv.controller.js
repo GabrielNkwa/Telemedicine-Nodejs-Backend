@@ -1,5 +1,5 @@
 import MedicationInventory from "../../models/presAndMeds/medicationInv.model.js";
-import Organization from "../../models/organizations/.model.js";
+import Organization from "../../models/organizations/organization.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 
 // Define allowed fields for creation
@@ -137,11 +137,13 @@ export async function updateInventory(request, reply) {
         }
 
         const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
-        if (!inventory) return reply.code(404).send({ error: "Inventory not found" });
+        if (!inventory) return reply.code(404).send({ 
+            error: "Inventory not found" 
+        });
 
-        if (inventory.created_by.toString() !== request.user._id.toString()) {
-            return reply.code(403).send({ error: "You do not have permission to update this inventory" });
-        }
+        // if (inventory.created_by.toString() !== request.user._id.toString()) {
+        //     return reply.code(403).send({ error: "You do not have permission to update this inventory" });
+        // }
 
         const safeUpdates = pickFields(request.body, allowedUpdateFields);
         Object.assign(inventory, safeUpdates);
@@ -182,9 +184,9 @@ export async function deleteInventory(request, reply) {
         const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
         if (!inventory) return reply.code(404).send({ error: "Inventory not found" });
 
-        if (inventory.created_by.toString() !== request.user._id.toString()) {
-            return reply.code(403).send({ error: "You do not have permission to delete this inventory" });
-        }
+        // if (inventory.created_by.toString() !== request.user._id.toString()) {
+        //     return reply.code(403).send({ error: "You do not have permission to delete this inventory" });
+        // }
 
         await inventory.deleteOne();
         return reply.code(204).send();
