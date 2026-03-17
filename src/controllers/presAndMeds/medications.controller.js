@@ -1,5 +1,7 @@
 import Medication from "../../models/presAndMeds/medications.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
+import Organization from "../../models/organizations/.model.js";
+import OrganizationMember from "../../models/organizations/orgMember.model.js";
 import fs from "fs";
 import cloudinary from "cloudinary";
 
@@ -7,6 +9,7 @@ import cloudinary from "cloudinary";
 const allowedFields = [
   "medication_name",
   "generic_name",
+  "organization_id",
   "brand_names",
   "drug_class",
   "controlled_substance_schedule",
@@ -32,6 +35,29 @@ function pickFields(source, allowed) {
 // Create a new medication
 export async function createMedication(request, reply) {
   try {
+    const userId = request.user.id;
+    const { organization_id } = request.body;
+
+    if (!organization_id) {
+      return reply.code(400).send({ error: "Missing required field: organization_id" })
+    }
+
+    const org_owner = await Organization.findOe({ 
+      _id: organization_id,
+      created_by: userId 
+    })
+
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: organization_id,
+      user_id: userId 
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("create_org_medication")) {
+            return reply.code(403).send({ error: "You are not authorized to create medications." });
+        }
+    }
+
     const safeBody = pickFields(request.body, allowedFields);
 
     // handle multiple file uploads
@@ -66,7 +92,30 @@ export async function createMedication(request, reply) {
 // Update medication with ownership check
 export async function updateMedication(request, reply) {
   try {
-    const medication = await Medication.findOne({ medication_id: request.params.id });
+    const userId = request.user.id;
+    const { id } = request.params;
+
+    if (!id) {
+      return reply.code(400).send({ error: "Missing required field: organization id" })
+    }
+
+    const org_owner = await Organization.findOe({ 
+      _id: id,
+      created_by: userId 
+    })
+
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: id,
+      user_id: userId 
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("update_org_medication")) {
+            return reply.code(403).send({ error: "You are not authorized to update medications." });
+        }
+    }
+
+    const medication = await Medication.findById(id);
 
     if (!medication) {
       return reply.code(404).send({ error: "Medication not found" });
@@ -187,7 +236,30 @@ export async function getMedicationById(request, reply) {
 // Delete medication with ownership check
 export async function deleteMedication(request, reply) {
   try {
-    const medication = await Medication.findOne({ medication_id: request.params.id });
+    const userId = request.user.id;
+    const { id } = request.params;
+
+    if (!id) {
+      return reply.code(400).send({ error: "Missing required field: organization id" })
+    }
+
+    const org_owner = await Organization.findOe({ 
+      _id: id,
+      created_by: userId 
+    })
+
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: id,
+      user_id: userId 
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("delete_org_medication")) {
+            return reply.code(403).send({ error: "You are not authorized to delete medications." });
+        }
+    }
+
+    const medication = await Medication.findOne(id);
 
     if (!medication) {
       return reply.code(404).send({ error: "Medication not found" });

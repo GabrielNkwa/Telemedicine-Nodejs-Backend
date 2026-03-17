@@ -79,7 +79,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
     );
 
     fastify.get("/departments/org/:organization_id", {
-            preHandler: [fastify.authenticate, getOrgCheck, dataAccessLogger]
+            preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger]
         }, 
         async (request, reply) => {
             const cacheKey = `departments:${request.params.organization_id}`;
@@ -103,7 +103,7 @@ export default async function organizationDepartmentRoutes(fastify, option) {
     );
 
     fastify.get("/departments/:organization_id/:id", {
-        preHandler: [fastify.authenticate, checkOrgMembership, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger]
         }, 
         async (request, reply) => {
             const cacheKey = `department:${request.params.organization_id}:${request.params.id}`;

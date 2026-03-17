@@ -1,4 +1,6 @@
 import MedicationInventory from "../../models/presAndMeds/medicationInv.model.js";
+import Organization from "../../models/organizations/.model.js";
+import OrganizationMember from "../../models/organizations/orgMember.model.js";
 
 // Define allowed fields for creation
 const allowedCreateFields = [
@@ -42,10 +44,34 @@ function pickFields(source, allowed) {
 export async function createInventory(request, reply) {
     try {
         const safeBody = pickFields(request.body, allowedCreateFields);
+        
+        const userId = request.user.id;
+        const { organization_id } = request.params;
+
+        if (!organization_id) {
+            return reply.code(400).send({ error: "Missing required field: organization_id" })
+        }
+        
+        const org_owner = await Organization.findOe({ 
+            _id: organization_id,
+            created_by: userId 
+        })
+    
+        const org_member = await OrganizationMember.findOne({ 
+            organization_id: organization_id,
+            user_id: userId 
+        })
+    
+        if (!org_owner) {
+            if (!org_member || !org_member.permissions.includes("create_org_medication_invoice")) {
+                return reply.code(403).send({ error: "You are not authorized to create medication incvoice." });
+            }
+        }
+        
         const inventory = new MedicationInventory({
             ...safeBody,
             organization_id: request.params.organization_id,
-            created_by: request.user._id
+            created_by: userId
         });
         await inventory.save();
         return reply.code(201).send(inventory);
@@ -87,6 +113,29 @@ export async function getInventoryById(request, reply) {
 // Update inventory with ownership check
 export async function updateInventory(request, reply) {
     try {
+        const userId = request.user.id;
+        const { organization_id } = request.params;
+    
+        if (!organization_id) {
+          return reply.code(400).send({ error: "Missing required field: organization_id" })
+        }
+    
+        const org_owner = await Organization.findOe({ 
+          _id: organization_id,
+          created_by: userId 
+        })
+    
+        const org_member = await OrganizationMember.findOne({ 
+          organization_id: organization_id,
+          user_id: userId 
+        })
+    
+        if (!org_owner) {
+            if (!org_member || !org_member.permissions.includes("update_org_medication_invoice")) {
+                return reply.code(403).send({ error: "You are not authorized to update medication invoice." });
+            }
+        }
+
         const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
         if (!inventory) return reply.code(404).send({ error: "Inventory not found" });
 
@@ -107,6 +156,29 @@ export async function updateInventory(request, reply) {
 // Delete inventory with ownership check
 export async function deleteInventory(request, reply) {
     try {
+        const userId = request.user.id;
+        const { organization_id } = request.body;
+
+        if (!organization_id) {
+            return reply.code(400).send({ error: "Missing required field: organization_id" })
+        }
+
+        const org_owner = await Organization.findOe({ 
+            _id: organization_id,
+            created_by: userId 
+        })
+
+        const org_member = await OrganizationMember.findOne({ 
+            organization_id: organization_id,
+            user_id: userId 
+        })
+
+        if (!org_owner) {
+            if (!org_member || !org_member.permissions.includes("delete_org_medication_invoice")) {
+                return reply.code(403).send({ error: "You are not authorized to delete medication invoice." });
+            }
+        }
+
         const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
         if (!inventory) return reply.code(404).send({ error: "Inventory not found" });
 

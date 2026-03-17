@@ -17,6 +17,13 @@ const medicationSchema = new mongoose.Schema({
         index: true 
     },
 
+    organization_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Organization", // foreign key reference to Organization model
+        required: true,
+        index: true
+    },
+
     medication_name: {
         type: String,
         maxlength: 255,
@@ -128,7 +135,7 @@ const medicationSchema = new mongoose.Schema({
         default: Date.now
     }
 
-}, { timestamps: true }); // explicit created_at & updated_at fields
+}, { timestamps: false }); // explicit created_at & updated_at fields
 
 // Middleware to auto-update `updated_at`
 medicationSchema.pre("save", function() {

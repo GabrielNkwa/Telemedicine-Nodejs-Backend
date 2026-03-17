@@ -16,9 +16,14 @@ export async function checkOrganization(request, reply) {
       created_by: userId, 
       _id: organization_id 
     });
-    
+
+    const org_member = await OrganizationMember.findOne({ organization_id: organization_id, user_id: userId })
+   
+
     if (!organization) {
-      return reply.code(403).send({ error: "You are not authorized to manage this organization" });
+        if (!org_member) {
+            return reply.code(403).send({ error: "You are not authorized to manage this organization." });
+        }
     }
 
     // Attach organization_id to request for downstream handlers

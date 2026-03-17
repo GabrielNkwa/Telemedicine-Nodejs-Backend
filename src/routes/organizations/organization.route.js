@@ -36,7 +36,7 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.get(
         "/organizations/all", { 
-            preHandler: [ fastify.authenticate, dataAccessLogger ] 
+            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] 
         }, 
         async (request, reply) => {
             const cacheKey = `organizations:all`;
@@ -87,7 +87,7 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.get(
         "/organizations/:id", { 
-            preHandler: [ fastify.authenticate, dataAccessLogger] 
+            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] 
         }, 
         async (request, reply) => {
             const cacheKey = `organization:${request.params.id}`;  
