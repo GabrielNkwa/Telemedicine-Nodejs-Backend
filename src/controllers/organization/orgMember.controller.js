@@ -35,7 +35,7 @@ export const createMember = async (request, reply) => {
             }
         }
 
-        const memberExists = OrganizationMember.findOne({
+        const memberExists = await OrganizationMember.findOne({
             organization_id: organization_id,
             user_id: user_id
         });
@@ -141,7 +141,6 @@ export const updateMember = async (request, reply) => {
         });
 
         const org_member = await OrganizationMember.findOne({
-            user_id: user_id,
             organization_id: organization_id,
             user_id: userId
         });
@@ -235,73 +234,73 @@ export const updatePermissions = async (request, reply) => {
 
     // ✅ Validate incoming permissions against AdminPermission collection
     if (permissions && permissions.length > 0) {
-      try {
-        await validateOrgPermissions(permissions)
-      } catch (error) {
-        return reply.code(400).send({ error: error.message });
-      }
+        try {
+            await validateOrgPermissions(permissions)
+        } catch (error) {
+            return reply.code(400).send({ error: error.message });
+        }
     }
 
     const updatedOrgMemberPerm = await OrganizationMember.findOneAndUpdate(
-      { user_id },
-      { $addToSet: { permissions: { $each: permissions } } },
-      { new: true }
+        { organization_id, user_id },
+        { $addToSet: { permissions: { $each: permissions } } },
+        { new: true }
     );
 
     if (!updatedOrgMemberPerm) return reply.code(404).send({ error: 'Organization member not found' });
     reply.send({ message: 'Permissions updated', updatedOrgMemberPerm });
   } catch (err) {
-    console.error(err);
-    reply.code(500).send({ error: 'Internal Server Error' });
+        console.error(err);
+        reply.code(500).send({ error: 'Internal Server Error' });
   }
 };
 
 export const removePermissions = async (request, reply) => {
-  try {
-    const userId = request.user._id;
-    const { organization_id, user_id } = request.params;
-    const { permissions } = request.body;
-    
-    // Verify organization belongs to the authenticated user
-    const organization = await Organization.findOne({ 
-        _id: organization_id, 
-        created_by: userId 
-    });
+    try {
+        const userId = request.user._id;
+        const { organization_id, user_id } = request.params;
+        const { permissions } = request.body;
+        
+        // Verify organization belongs to the authenticated user
+        const organization = await Organization.findOne({ 
+            _id: organization_id, 
+            created_by: userId 
+        });
 
-    const org_member = await OrganizationMember.findOne({
-        organization_id: organization_id,
-        user_id: userId
-    });
+        const org_member = await OrganizationMember.findOne({
+            organization_id: organization_id,
+            user_id: userId
+        });
 
-    if (!organization) {
-        if (!org_member || !org_member.permissions.includes("remove_org_member_permissions")) {
-            return reply.code(403).send({ error: "You are not authorized to remove organization member permissions." });
+        if (!organization) {
+            if (!org_member || !org_member.permissions.includes("remove_org_member_permissions")) {
+                return reply.code(403).send({ error: "You are not authorized to remove organization member permissions." });
+            }
         }
+
+        if (!Array.isArray(permissions)) {
+            return reply.code(400).send({ error: "permissions must be an array" });
+        }
+
+        // ✅ Validate incoming permissions against AdminPermission collection
+        if (permissions && permissions.length > 0) {
+            try {
+                await validateOrgPermissions(permissions)
+            } catch (error) {
+                return reply.code(400).send({ error: error.message });
+            }
+        }
+
+        const removedOrgMemberPerm = await OrganizationMember.findOneAndUpdate(
+            { user_id },
+            { $pullAll: { permissions } },   // ✅ remove one or many
+            { new: true }
+        );
+
+        if (!removedOrgMemberPerm) return reply.code(404).send({ error: "Organization member not found" });
+        reply.send({ message: "Permissions updated", removedOrgMemberPerm });
+    } catch (err) {
+        console.error(err);
+        reply.code(500).send({ error: "Internal Server Error" });
     }
-
-    if (!Array.isArray(permissions)) {
-      return reply.code(400).send({ error: "permissions must be an array" });
-    }
-
-    // ✅ Validate incoming permissions against AdminPermission collection
-    if (permissions && permissions.length > 0) {
-      try {
-        await validateOrgPermissions(permissions)
-      } catch (error) {
-        return reply.code(400).send({ error: error.message });
-      }
-    }
-
-    const removedOrgMemberPerm = await OrganizationMember.findOneAndUpdate(
-      { user_id },
-      { $pullAll: { permissions } },   // ✅ remove one or many
-      { new: true }
-    );
-
-    if (!removedOrgMemberPerm) return reply.code(404).send({ error: "Organization member not found" });
-    reply.send({ message: "Permissions updated", removedOrgMemberPerm });
-  } catch (err) {
-    console.error(err);
-    reply.code(500).send({ error: "Internal Server Error" });
-  }
 };

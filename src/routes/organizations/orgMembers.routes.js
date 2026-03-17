@@ -73,7 +73,7 @@ export default async function organizationMemberRoutes(fastify, option) {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, 
     async (request, reply) => {
-        const cacheKey = `org:${request.params.organization_id}:member:${request.params.id}`
+        const cacheKey = `org:${request.params.organization_id}:member:${request.params.user_id}`
         // Check Redis cache first
         const cachedMember = await redis.get(cacheKey);
         if (cachedMember) {
