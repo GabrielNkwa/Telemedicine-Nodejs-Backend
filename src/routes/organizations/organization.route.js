@@ -44,15 +44,15 @@ export default async function organizationRoutes(fastify, option) {
             // Try cache first
             const cachedOrgs = await redis.get(cacheKey);
             if (cachedOrgs) {
-              console.log("============================ CACHED ORGANIZATIONS ==============================");
+              console.log("=============== CACHED ORGANIZATIONS ================");
               console.log(JSON.parse(cachedOrgs));
               return reply.code(200).send(JSON.parse(cachedOrgs));
             }
             // Otherwise fetch from DB via controller
             const organizations = await getOrganizations(request, reply);
-            // Cache for 5 minutes
+            // Cache for 1 hour
             const set = await redis.set(cacheKey, JSON.stringify(organizations), "EX", 3600);
-            console.log("============================ DB ORGANIZATIONS ==============================");
+            console.log("================= DB ORGANIZATIONS ===============");
             console.log(organizations);
             return organizations;
         }
