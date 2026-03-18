@@ -17,7 +17,10 @@ export async function checkOrganization(request, reply) {
       _id: organization_id 
     });
 
-    const org_member = await OrganizationMember.findOne({ organization_id: organization_id, user_id: userId })
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: organization_id, 
+      user_id: userId 
+    })
    
 
     if (!organization) {

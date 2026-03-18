@@ -68,6 +68,13 @@ import cartRoutes from './src/routes/cart/cart.routes.js';
 import superAdminRoutes from './src/routes/admin/superAdmin.routes.js'
 import orgPermRoutes from './src/routes/organizations/orgPermission.routes.js'
 
+// Orders and Delivery Routes
+import checkoutRoutes from './src/routes/ordersAndDelivery/order.routes.js'
+
+// Platform Config Routes
+import platformConfigRoutes from './src/routes/platform/platform.routes.js';
+
+
 // create fastify app with logger enabled
 const app = Fastify({ logger: true });
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -155,6 +162,8 @@ app.register(insuranceClaimRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(superAdminRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(cartRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(orgPermRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(platformConfigRoutes, { prefix: "/api/v1", redis: redisClient })
+
 
 // Rate Limiter Hook against bots or DDoS attacks
 app.addHook("onRequest", async (request, reply) => {

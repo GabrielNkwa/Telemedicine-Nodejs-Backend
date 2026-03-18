@@ -16,7 +16,7 @@ export const addToCart = async (request, reply) => {
 
         let cart = await Cart.findOne({ user_id: userId, status: "active" });
         if (!cart) {
-        cart = new Cart({ user_id: userId, items: [], status: "active" });
+            cart = new Cart({ user_id: userId, items: [], status: "active" });
         }
 
         cart.items.push({ inventory_id, medication_id, quantity, unit_price });

@@ -6,7 +6,7 @@ import checkUserProfile from "../../middleware/userProfile.middleware.js"
 export default async function superAdminRoutes(fastify, option) {
     const redis = option.redis;
 
-    // Admin Profile Routes
+    // ===================== Admin Profile Routes =====================
     fastify.get("/admin/permissions/all/app", { 
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger] 
     }, async (request, reply) => {
@@ -51,4 +51,5 @@ export default async function superAdminRoutes(fastify, option) {
         await redis.del(`appPermissions:all`)
         return superAdminController.updatePermission(request, reply);
     });
+
 }

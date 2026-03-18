@@ -1,6 +1,6 @@
 import Medication from "../../models/presAndMeds/medications.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
-import Organization from "../../models/organizations/.model.js";
+import Organization from "../../models/organizations/organization.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 import fs from "fs";
 import cloudinary from "cloudinary";

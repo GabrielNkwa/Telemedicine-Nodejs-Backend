@@ -152,18 +152,6 @@ paymentSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
-// Indexes
-paymentSchema.index({ transaction_reference: 1 }, { unique: true });
-paymentSchema.index({ payer_user_id: 1 });
-paymentSchema.index({ payer_organization_id: 1 });
-paymentSchema.index({ payee_user_id: 1 });
-paymentSchema.index({ payee_organization_id: 1 });
-paymentSchema.index({ payment_type: 1 });
-paymentSchema.index({ payment_status: 1 });
-paymentSchema.index({ payment_gateway: 1 });
-paymentSchema.index({ related_entity_id: 1 });
-paymentSchema.index({ paid_at: 1 });
-
 // Composite index
 paymentSchema.index({ payer_user_id: 1, payment_status: 1 });
 
