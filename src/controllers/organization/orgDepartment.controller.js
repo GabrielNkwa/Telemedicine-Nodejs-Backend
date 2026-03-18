@@ -56,7 +56,7 @@ export const createDepartment = async (request, reply) => {
 // Get all departments
 export const getDepartments = async (request, reply) => {
   try {
-    const userId = request.user.id; 
+    const userId = request.user._id; 
     const {organization_id} = request.params;
 
     if (!organization_id) {
@@ -90,14 +90,14 @@ export const getDepartments = async (request, reply) => {
 export const getDepartmentById = async (request, reply) => {
   try {
     const {organization_id} = request.params;
-    const userId = request.user.id;
+    const userId = request.user._id;
     const {id} = request.params;
 
     if (!organization_id) {
       return reply.code(400).send({ error: "Missing required field: organization_id" })
     }
 
-    const org_owner = await Organization.findOe({ 
+    const org_owner = await Organization.findOne({ 
       _id: organization_id,
       created_by: userId 
     })
@@ -132,14 +132,14 @@ export const updateDepartment = async (request, reply) => {
     
     // First verify the department belongs to the user's organization
     const {id} = request.params;
-    const userId = request.user.id;
+    const userId = request.user._id;
     const organization_id = request.organization_id;
 
     if (!id) {
-      return reply.code(400).send({ error: "Missing required field: organization id" })
+      return reply.code(400).send({ error: "Missing required field: department id" })
     }
 
-    const org_owner = await Organization.findOe({ 
+    const org_owner = await Organization.findOne({ 
       _id: organization_id,
       created_by: userId 
     })
@@ -155,18 +155,6 @@ export const updateDepartment = async (request, reply) => {
         }
     }
 
-    const department = await OrganizationDepartment.findById(id)
-    
-    if (!department) {
-      return reply.code(404).send({ error: "Department not found" });
-    }
-
-    if (String(department.organization_id) !== String(request.organization_id)) { 
-      return reply.code(403).send({ 
-        error: "Unauthorized to update this department" 
-      }); 
-    }
-
     const allowedUpdates = ["department_name", "department_type", "head_of_department", "contact_phone", "contact_email"];
     const updateData = {};
     for (const field of allowedUpdates) {
@@ -180,6 +168,10 @@ export const updateDepartment = async (request, reply) => {
       { $set: { ...updateData, updated_at: Date.now() } },
       { new: true, runValidators: true }
     );
+
+    if (!updatedDepartment) {
+      return reply.code(404).send({ error: "Department not found or unauthorized" });
+    }
     
     reply.code(200).send(updatedDepartment);
   } catch (error) {
@@ -190,43 +182,37 @@ export const updateDepartment = async (request, reply) => {
 // Delete a department
 export const deleteDepartment = async (request, reply) => {
   try {
-    const userId = request.user.id;
+    const userId = request.user._id;
     const { id } = request.params;
 
     if (!id) {
       return reply.code(400).send({ error: "Missing required field: organization id" })
     }
 
-    const org_owner = await Organization.findOe({ 
-      _id: id,
+    const org_owner = await Organization.findOne({ 
+      _id: request.organization_id,
       created_by: userId 
     })
 
     const org_member = await OrganizationMember.findOne({ 
-      organization_id: id,
+      organization_id: request.organization_id,
       user_id: userId 
     })
 
     if (!org_owner) {
         if (!org_member || !org_member.permissions.includes("delete_org_departments")) {
-            return reply.code(403).send({ error: "You are not authorized to delete org deperments" });
+            return reply.code(403).send({ error: "You are not authorized to delete org deparments" });
         }
-    }
-
-    // First verify the department belongs to the user's organization
-    const department = await OrganizationDepartment.findById(id);
-    if (!department) {
-      return reply.code(404).send({ error: "Department not found" });
-    }
-    
-    if (String(department.organization_id) !== String(request.organization_id)) {
-      return reply.code(403).send({ error: "Not authorized to delete this department" });
     }
     
     const deletedDepartment = await OrganizationDepartment.findOneAndDelete({
       _id: id,
       organization_id: request.organization_id,
     });
+
+    if (!deletedDepartment) {
+      return reply.code(404).send({ error: "Department not found or unauthorized" });
+    }
 
     reply.code(200).send({ 
       message: "Department deleted successfully" ,

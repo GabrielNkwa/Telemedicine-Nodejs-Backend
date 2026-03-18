@@ -109,21 +109,21 @@ export async function updateMedication(request, reply) {
       user_id: userId 
     })
 
-    if (!org_owner) {
-        if (!org_member || !org_member.permissions.includes("update_org_medication")) {
-            return reply.code(403).send({ error: "You are not authorized to update medications." });
-        }
-    }
-
-    const medication = await Medication.findOne({ medication_id: id });
+    const orgId = request.organization_id || request.params.organization_id || request.body.organization_id;
+    const medication = await Medication.findOne({
+        medication_id: id,
+        organization_id: orgId
+    });
 
     if (!medication) {
       return reply.code(404).send({ error: "Medication not found" });
     }
 
-    // if (medication.created_by.toString() !== request.user._id.toString()) {
-    //   return reply.code(403).send({ error: "You do not have permission to update this medication" });
-    // }
+    if (!org_owner) {
+      if (!org_member || !org_member.permissions.includes("update_org_medication")) {
+          return reply.code(403).send({ error: "You are not authorized to update medications." });
+      }
+    }
 
     const safeUpdates = pickFields(request.body, allowedFields);
     
@@ -253,22 +253,21 @@ export async function deleteMedication(request, reply) {
       user_id: userId 
     })
 
-    if (!org_owner) {
-        if (!org_member || !org_member.permissions.includes("delete_org_medication")) {
-            return reply.code(403).send({ error: "You are not authorized to delete medications." });
-        }
-    }
-
-    const medication = await Medication.findOne({ medication_id: id });
+    const orgId = request.organization_id || request.params.organization_id || request.body.organization_id;
+    const medication = await Medication.findOne({
+      medication_id: id,
+      organization_id: orgId
+    });
 
     if (!medication) {
       return reply.code(404).send({ error: "Medication not found" });
     }
 
-    // Ownership check
-    // if (medication.created_by.toString() !== request.user._id.toString()) {
-    //   return reply.code(403).send({ error: "You do not have permission to delete this medication" });
-    // }
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("delete_org_medication")) {
+          return reply.code(403).send({ error: "You are not authorized to delete medications." });
+        }
+    }
 
     await medication.deleteOne();
     return reply.code(204).send();

@@ -5,7 +5,7 @@ export async function checkOrganization(request, reply) {
   try {
     const userId = request.user._id; 
 
-    const {organization_id} =  request.body || request.params;
+    const organization_id = request.body?.organization_id || request.params?.organization_id;
 
     if (!organization_id) {
       return reply.code(400).send({ error: "Organization ID is required" });

@@ -45,14 +45,14 @@ export async function createInventory(request, reply) {
     try {
         const safeBody = pickFields(request.body, allowedCreateFields);
         
-        const userId = request.user.id;
+        const userId = request.user._id;
         const { organization_id } = request.params;
 
         if (!organization_id) {
             return reply.code(400).send({ error: "Missing required field: organization_id" })
         }
         
-        const org_owner = await Organization.findOe({ 
+        const org_owner = await Organization.findOne({ 
             _id: organization_id,
             created_by: userId 
         })
@@ -113,14 +113,14 @@ export async function getInventoryById(request, reply) {
 // Update inventory with ownership check
 export async function updateInventory(request, reply) {
     try {
-        const userId = request.user.id;
+        const userId = request.user._id;
         const { organization_id } = request.params;
     
         if (!organization_id) {
           return reply.code(400).send({ error: "Missing required field: organization_id" })
         }
     
-        const org_owner = await Organization.findOe({ 
+        const org_owner = await Organization.findOne({ 
           _id: organization_id,
           created_by: userId 
         })
@@ -136,7 +136,11 @@ export async function updateInventory(request, reply) {
             }
         }
 
-        const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
+        const inventory = await MedicationInventory.findOne({
+            inventory_id: request.params.id,
+            organization_id,
+        });
+    
         if (!inventory) return reply.code(404).send({ 
             error: "Inventory not found" 
         });
@@ -158,14 +162,14 @@ export async function updateInventory(request, reply) {
 // Delete inventory with ownership check
 export async function deleteInventory(request, reply) {
     try {
-        const userId = request.user.id;
+        const userId = request.user._id;
         const { organization_id } = request.body;
 
         if (!organization_id) {
             return reply.code(400).send({ error: "Missing required field: organization_id" })
         }
 
-        const org_owner = await Organization.findOe({ 
+        const org_owner = await Organization.findOne({ 
             _id: organization_id,
             created_by: userId 
         })
@@ -181,7 +185,11 @@ export async function deleteInventory(request, reply) {
             }
         }
 
-        const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
+        const inventory = await MedicationInventory.findOne({
+            inventory_id: request.params.id,
+            organization_id,
+        });
+        
         if (!inventory) return reply.code(404).send({ error: "Inventory not found" });
 
         // if (inventory.created_by.toString() !== request.user._id.toString()) {
