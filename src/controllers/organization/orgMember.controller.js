@@ -26,7 +26,8 @@ export const createMember = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active",
         });
 
         if (!organization) {
@@ -37,7 +38,8 @@ export const createMember = async (request, reply) => {
 
         const memberExists = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: user_id
+            user_id: user_id,
+            status: "active"
         });
 
         if (memberExists) {
@@ -74,7 +76,8 @@ export const getMembers = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active",
         });
 
         if (!organization) {
@@ -104,7 +107,8 @@ export const getMemberById = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active",
         });
 
         if (!organization) {
@@ -142,7 +146,8 @@ export const updateMember = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active",
         });
 
         if (!organization) {
@@ -181,7 +186,8 @@ export const deleteMember = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active",
         });
 
         if (!organization) {
@@ -219,7 +225,8 @@ export const updatePermissions = async (request, reply) => {
 
     const org_member = await OrganizationMember.findOne({
         organization_id: organization_id,
-        user_id: userId
+        user_id: userId,
+        status: "active",
     });
 
     if (!organization) {
@@ -269,7 +276,8 @@ export const removePermissions = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active",
         });
 
         if (!organization) {

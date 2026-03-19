@@ -119,37 +119,4 @@ export const deletePermission = async (request, reply) => {
   }
 };
 
-// import Organization from "../../models/organizations/organization.model.js";
-// import OrganizationMember from "../../models/organizations/orgMember.model.js";
-
-// export const deletePermission = async (request, reply) => {
-//     try {
-//         const { id, org_id } = request.params;
-//         const userId = request.user._id;
-
-//         const org_owner = await Organization.findOne({ _id: org_id, created_by: userId });
-//         const org_member = await OrganizationMember.findOne({
-//             organization_id: org_id,
-//             user_id: userId
-//         });
-
-//         if (!org_owner) {
-//             if (!org_member || !org_member.permissions.includes("delete_org_permissions")) {
-//                 return reply.code(403).send({ error: "You are not authorized to delete org permissions." });
-//             }
-//         }
-
-//         const deleted = await OrgPermission.findOneAndDelete({ _id: id, org_id });
-
-//         if (!deleted) {
-//             return reply.code(404).send({ error: "Permission not found" });
-//         }
-
-//         reply.send({ message: "Permission deleted", permission: deleted });
-//     } catch (err) {
-//         request.log.error(err);
-//         reply.code(500).send({ error: "Internal Server Error" });
-//     }
-// };
-
 

@@ -163,6 +163,7 @@ app.register(superAdminRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(cartRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(orgPermRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(platformConfigRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(checkoutRoutes, { prefix: "/api/v1", redis: redisClient })
 
 
 // Rate Limiter Hook against bots or DDoS attacks

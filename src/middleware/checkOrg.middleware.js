@@ -5,23 +5,31 @@ export async function checkOrganization(request, reply) {
   try {
     const userId = request.user._id; 
 
-    const organization_id = request.body?.organization_id || request.params?.organization_id;
+    const bodyOrgId = request.body?.organization_id;
+    const paramOrgId = request.params?.organization_id;
 
+    if (bodyOrgId && paramOrgId && String(bodyOrgId) !== String(paramOrgId)) {
+      return reply.code(400).send({ error: "Conflicting organization IDs in request body and params" });
+    }
+
+    const organization_id = paramOrgId ?? bodyOrgId;
+    
     if (!organization_id) {
       return reply.code(400).send({ error: "Organization ID is required" });
     }
 
     // Find the organization created by this user
-    const organization = await Organization.findOne({ 
-      created_by: userId, 
-      _id: organization_id 
-    });
-
-    const org_member = await OrganizationMember.findOne({ 
-      organization_id: organization_id, 
-      user_id: userId 
-    })
-   
+    const [organization, org_member] = await Promise.all([
+      Organization.findOne({ 
+          _id: organization_id,
+          created_by: userId 
+      }),
+      OrganizationMember.findOne({ 
+          organization_id: organization_id,
+          user_id: userId,
+          status: "active",
+      })
+    ]);
 
     if (!organization) {
         if (!org_member) {
@@ -30,10 +38,6 @@ export async function checkOrganization(request, reply) {
     }
 
     // Attach organization_id to request for downstream handlers
-    if (organization) {
-      console.log(`User ${userId} belongs to organization ${organization._id}`);
-    }
-
     request.organization_id = organization_id;
   } catch (error) {
     reply.code(500).send({ error: "Server error while checking organization" });

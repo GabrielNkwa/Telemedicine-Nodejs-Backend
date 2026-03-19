@@ -10,4 +10,7 @@ const taxConfigSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Add compound index for queries filtering on is_active and sorting by createdAt
+taxConfigSchema.index({ is_active: 1, createdAt: -1 });
+
 export default mongoose.model("TaxConfig", taxConfigSchema);

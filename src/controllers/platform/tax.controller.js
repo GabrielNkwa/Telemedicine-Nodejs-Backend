@@ -10,7 +10,7 @@ export const getTaxConfig = async (request, reply) => {
         if (!taxDoc) {
             return reply.status(404).send({ message: "No tax config found" });
         }
-        return reply.send(taxDoc);
+        return taxDoc;
     } catch (error) {
         request.log.error(error);
         return reply.status(500).send({ message: "Failed to fetch tax config", error });
@@ -30,7 +30,7 @@ export const updateTaxConfig = async (request, reply) => {
             return reply.code(403).send({ error: "Not authorized to update tax config." });
         }
 
-        let taxDoc = await TaxConfig.findOne().sort({ createdAt: -1 });
+        let taxDoc = await TaxConfig.findOne({ is_active: true }).sort({ createdAt: -1 });
         if (!taxDoc) {
             taxDoc = await TaxConfig.create({ vat_percentage: newRate });
             return reply.status(201).send({ message: "Tax config created", tax: taxDoc });

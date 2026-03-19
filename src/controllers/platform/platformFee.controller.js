@@ -10,7 +10,7 @@ export const getPlatformFee = async (request, reply) => {
         if (!feeDoc) {
             return reply.status(404).send({ message: "No platform fee found" });
         }
-        return reply.send(feeDoc);
+        return feeDoc;
     } catch (error) {
         request.log.error(error);
         return reply.status(500).send({ message: "Failed to fetch platform fee", error });
@@ -38,13 +38,13 @@ export const updatePlatformFee = async (request, reply) => {
         let feeDoc = await PlatformFee.findOne().sort({ createdAt: -1 });
 
         if (!feeDoc) {
-        // First record creation
-        feeDoc = await PlatformFee.create({
-            current_fee_percentage: newFee,
-            effective_from: Date.now(),
-            history: []
-        });
-        return reply.status(201).send({ message: "Platform fee created", fee: feeDoc });
+            // First record creation
+            feeDoc = await PlatformFee.create({
+                current_fee_percentage: newFee,
+                effective_from: Date.now(),
+                history: []
+            });
+            return reply.status(201).send({ message: "Platform fee created", fee: feeDoc });
         }
 
         // Push history entry

@@ -2,19 +2,19 @@ import OrganizationDepartment from "../../models/organizations/orgDepartment.mod
 import Organization from "../../models/organizations/organization.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 
-/// {
-//   "_id":"698908d2bf964b0510fa20a3",
-//   "organization_id":"6987bdc870cc8b3c3b582999",
-//   "department_name":"Cardiology Unit",
-//   "department_type":"cardiology",
-//   "head_of_department":"697b00f47c197b60eeb60b4a",
-//   "contact_phone":"+2348012345678",
-//   "contact_email":"cardiology@hospital.org",
-//   "department_id":"bb09128a-cb84-4207-af0d-e913b29250a4",
-//   "created_at":"2026-02-08T22:06:10.785Z",
-//   "updated_at":"2026-02-08T22:06:10.804Z",
-//   "__v":0
-// }
+const frontendFields = {
+  "_id":"698908d2bf964b0510fa20a3",
+  "organization_id":"6987bdc870cc8b3c3b582999",
+  "department_name":"Cardiology Unit",
+  "department_type":"cardiology",
+  "head_of_department":"697b00f47c197b60eeb60b4a",
+  "contact_phone":"+2348012345678",
+  "contact_email":"cardiology@hospital.org",
+  "department_id":"bb09128a-cb84-4207-af0d-e913b29250a4",
+  "created_at":"2026-02-08T22:06:10.785Z",
+  "updated_at":"2026-02-08T22:06:10.804Z",
+  "__v":0
+}
 
 
 // Create a new department
@@ -30,7 +30,8 @@ export const createDepartment = async (request, reply) => {
 
     const org_member = await OrganizationMember.findOne({ 
       organization_id: organization_id,
-      user_id: userId 
+      user_id: userId,
+      status: "active",
     })
 
     if (!org_owner) {
@@ -57,7 +58,7 @@ export const createDepartment = async (request, reply) => {
 export const getDepartments = async (request, reply) => {
   try {
     const userId = request.user._id; 
-    const {organization_id} = request.params;
+    const organization_id = request.organization_id;
 
     if (!organization_id) {
       return reply.code(400).send({ error: "Missing required field: organization_id" })
@@ -70,7 +71,8 @@ export const getDepartments = async (request, reply) => {
 
     const org_member = await OrganizationMember.findOne({ 
       organization_id: organization_id,
-      user_id: userId 
+      user_id: userId,
+      status: "active",
     })
 
     if (!org_owner) {
@@ -89,7 +91,7 @@ export const getDepartments = async (request, reply) => {
 // Get a department by ID
 export const getDepartmentById = async (request, reply) => {
   try {
-    const {organization_id} = request.params;
+    const organization_id = request.organization_id;
     const userId = request.user._id;
     const {id} = request.params;
 
@@ -104,7 +106,8 @@ export const getDepartmentById = async (request, reply) => {
 
     const org_member = await OrganizationMember.findOne({ 
       organization_id: organization_id,
-      user_id: userId 
+      user_id: userId,
+      status: "active", 
     })
 
     if (!org_owner) {
@@ -146,7 +149,8 @@ export const updateDepartment = async (request, reply) => {
 
     const org_member = await OrganizationMember.findOne({ 
       organization_id,
-      user_id: userId 
+      user_id: userId,
+      status: "active", 
     })
 
     if (!org_owner) {
@@ -196,7 +200,8 @@ export const deleteDepartment = async (request, reply) => {
 
     const org_member = await OrganizationMember.findOne({ 
       organization_id: request.organization_id,
-      user_id: userId 
+      user_id: userId,
+      status: "active", 
     })
 
     if (!org_owner) {

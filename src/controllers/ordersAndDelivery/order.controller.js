@@ -7,6 +7,26 @@ import PlatformFee from "../../models/platform/platformFee.model.js";
 import DeliveryFee from "../../models/platform/deliveryFee.model.js";
 import TaxConfig from "../../models/platform/tax.model.js";
 import Discount from "../../models/platform/discount.model.js";
+import Organization from "../../models/organizations/organization.model.js";
+import OrganizationMember from "../../models/organizations/orgMember.model.js";
+import crypto from "crypto";
+
+const frontendFields = {
+  "pharmacy_id": "64f1a2b3c4d5e6f789012345", 
+  "order_type": "delivery", 
+  "delivery_method": "doorstep", 
+  "delivery_address": {
+    "street": "12 Aba Road",
+    "city": "Aba",
+    "state": "Abia",
+    "country": "Nigeria",
+    "postal_code": "450103"
+  },
+  "payment_method": "card", 
+  "payment_gateway": "paystack", 
+  "payment_status": "pending", 
+  "discount_code": "SUMMER25" 
+}
 
 export const checkout = async (request, reply) => {
   const userId = request.user._id;
@@ -68,7 +88,7 @@ export const checkout = async (request, reply) => {
     const totalAmount = subtotal + deliveryFee + tax - discount;
 
     // ===================== Platform Fee =====================
-    const feeDoc = await PlatformFee.findOne().sort({ createdAt: -1 }).session(session);
+    const feeDoc = await PlatformFee.findOne({ is_active: true }).sort({ createdAt: -1 }).session(session);
     const platformFeePercentage = feeDoc ? feeDoc.current_fee_percentage : 10;
     const platformFee = (subtotal * platformFeePercentage) / 100;
     const vendorPayout = subtotal - platformFee;
@@ -84,9 +104,7 @@ export const checkout = async (request, reply) => {
           currency: "USD",
           payment_method: request.body.payment_method,
           payment_status: "pending",
-          transaction_reference: `TX-${Date.now()}-${Math.random()
-            .toString(36)
-            .substring(2, 8)}`,
+          transaction_reference: `TX-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
           payment_gateway: request.body.payment_gateway,
         },
       ],
@@ -103,7 +121,7 @@ export const checkout = async (request, reply) => {
           order_type: request.body.order_type,
           order_status: "pending",
           payment_id: payment[0]._id,
-          payment_status: request.body.payment_status,
+          payment_status: "pending",
           subtotal,
           delivery_fee: deliveryFee,
           tax,
@@ -120,15 +138,24 @@ export const checkout = async (request, reply) => {
     );
 
     // ===================== Order Items =====================
-    const orderItems = cart.items.map((item) => ({
-      order_id: order[0]._id,
-      medication_id: item.medication_id,
-      product_name: item.medication_id.name,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      total_price: item.quantity * item.unit_price,
-      status: "pending",
-    }));
+    const orderItems = cart.items
+      .filter((item) => item.medication_id != null)
+      .map((item) => ({
+        order_id: order[0]._id,
+        medication_id: item.medication_id._id,
+        product_name: item.medication_id.name,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        total_price: item.quantity * item.unit_price,
+        status: "pending",
+      }));
+
+    if (orderItems.length !== cart.items.length) {
+      await session.abortTransaction();
+      return reply.status(400).send({ 
+        message: "Some medications in cart are no longer available" 
+      });
+    }
 
     await OrderItem.insertMany(orderItems, { session });
 
@@ -151,3 +178,112 @@ export const checkout = async (request, reply) => {
     return reply.status(500).send({ message: "Checkout failed", error });
   }
 };
+
+/**
+ * Get orders for a user (customer)
+ */
+export const getUserOrders = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+    const { status, startDate, endDate } = request.query;
+
+    const filter = { customer_id: userId };
+
+    if (status) filter.order_status = status;
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) filter.createdAt.$gte = new Date(startDate);
+      if (endDate) filter.createdAt.$lte = new Date(endDate);
+    }
+
+    const orders = await Order.find(filter).sort({ createdAt: -1 });
+    return reply.code(200).send(orders);
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ message: "Failed to fetch user orders", error });
+  }
+};
+
+/**
+ * Get orders for an organization (pharmacy)
+ */
+export const getOrganizationOrders = async (request, reply) => {
+  try {
+    const userId = request.user._id;
+    const organization_id = request.organization_id;
+    const { status, startDate, endDate } = request.query;
+
+    // Check if org owner
+    const org_owner = await Organization.findOne({
+      _id: organization_id,
+      created_by: userId,
+    });
+
+    // Check if org member with permission
+    const org_member = await OrganizationMember.findOne({
+      organization_id,
+      user_id: userId,
+    });
+
+    if (!org_owner) {
+      if (!org_member || !org_member.permissions.includes("view_org_orders")) {
+        return reply.code(403).send({ error: "You are not authorized to view organization orders." });
+      }
+    }
+
+    const filter = { pharmacy_id: organization_id };
+    if (status) filter.order_status = status;
+    if (startDate || endDate) {
+      filter.createdAt = {};
+      if (startDate) filter.createdAt.$gte = new Date(startDate);
+      if (endDate) filter.createdAt.$lte = new Date(endDate);
+    }
+
+    const orders = await Order.find(filter).sort({ createdAt: -1 });
+    return reply.code(200).send(orders);
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ message: "Failed to fetch organization orders", error });
+  }
+};
+
+/**
+ * Update order (organization only, with permission check)
+ */
+export const updateOrder = async (request, reply) => {
+  try {
+    const { orderId } = request.params;
+    const updates = request.body;
+    const userId = request.user._id;
+    const organization_id = request.organization_id;
+
+    // Check if org owner
+    const org_owner = await Organization.findOne({
+      _id: organization_id,
+      created_by: userId,
+    });
+
+    // Check if org member with permission
+    const org_member = await OrganizationMember.findOne({
+      organization_id,
+      user_id: userId,
+    });
+
+    if (!org_owner) {
+      if (!org_member || !org_member.permissions.includes("update_orders")) {
+        return reply.code(403).send({ error: "You are not authorized to update orders." });
+      }
+    }
+
+    const order = await Order.findByIdAndUpdate(orderId, updates, { new: true });
+    if (!order) {
+      return reply.code(404).send({ message: "Order not found" });
+    }
+
+    return reply.code(200).send({ message: "Order updated", order });
+  } catch (error) {
+    request.log.error(error);
+    return reply.code(500).send({ message: "Failed to update order", error });
+  }
+};
+

@@ -12,7 +12,7 @@ export const getDiscountByCode = async (request, reply) => {
         if (!discountDoc) {
             return reply.status(404).send({ message: "Discount not found or inactive" });
         }
-        return reply.send(discountDoc);
+        return discountDoc;
     } catch (error) {
         request.log.error(error);
         return reply.status(500).send({ message: "Failed to fetch discount", error });

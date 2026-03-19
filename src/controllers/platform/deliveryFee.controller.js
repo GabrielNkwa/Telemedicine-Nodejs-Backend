@@ -10,7 +10,7 @@ export const getDeliveryFee = async (request, reply) => {
         if (!feeDoc) {
             return reply.status(404).send({ message: "No delivery fee found" });
         }
-        return reply.send(feeDoc);
+        return feeDoc;
     } catch (error) {
         request.log.error(error);
         return reply.status(500).send({ message: "Failed to fetch delivery fee", error });
@@ -30,7 +30,7 @@ export const updateDeliveryFee = async (request, reply) => {
             return reply.code(403).send({ error: "Not authorized to update delivery fee." });
         }
 
-        let feeDoc = await DeliveryFee.findOne().sort({ createdAt: -1 });
+        let feeDoc = await DeliveryFee.findOne({ is_active: true }).sort({ createdAt: -1 });
         if (!feeDoc) {
             feeDoc = await DeliveryFee.create({ amount: newFee, currency: "USD" });
             return reply.status(201).send({ message: "Delivery fee created", fee: feeDoc });

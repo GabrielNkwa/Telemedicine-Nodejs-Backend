@@ -52,19 +52,20 @@ export async function createInventory(request, reply) {
             return reply.code(400).send({ error: "Missing required field: organization_id" })
         }
         
-        const org_owner = await Organization.findOne({ 
-            _id: organization_id,
-            created_by: userId 
-        })
-    
-        const org_member = await OrganizationMember.findOne({ 
-            organization_id: organization_id,
-            user_id: userId 
-        })
+        const [org_owner, org_member] = await Promise.all([
+            Organization.findOne({ 
+                _id: organization_id,
+                created_by: userId 
+            }),
+            OrganizationMember.findOne({ 
+                organization_id: organization_id,
+                user_id: userId 
+            })
+        ]);
     
         if (!org_owner) {
             if (!org_member || !org_member.permissions.includes("create_org_medication_invoice")) {
-                return reply.code(403).send({ error: "You are not authorized to create medication incvoice." });
+                return reply.code(403).send({ error: "You are not authorized to create medication invoice." });
             }
         }
         
