@@ -40,6 +40,7 @@ export async function checkOrganization(request, reply) {
     // Attach organization_id to request for downstream handlers
     request.organization_id = organization_id;
   } catch (error) {
+    request.log.error(error, "Error checking organization");
     reply.code(500).send({ error: "Server error while checking organization" });
   }
 }

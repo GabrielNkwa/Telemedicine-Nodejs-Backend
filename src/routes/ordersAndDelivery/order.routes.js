@@ -2,6 +2,7 @@ import * as orderController from "../../controllers/ordersAndDelivery/order.cont
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+import { checkOrganization } from "../../middleware/checkOrg.middleware.js"
 
 export default async function checkoutRoutes(fastify, options) {
     // ===================== Orders =====================
@@ -14,12 +15,12 @@ export default async function checkoutRoutes(fastify, options) {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
     }, orderController.getUserOrders);
 
-    fastify.get("/orders/organization", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+    fastify.get("/orders/organization/:organization_id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger]
     }, orderController.getOrganizationOrders);
 
-    fastify.put("/orders/:orderId/update", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+    fastify.put("/orders/:orderId/update/:organization_id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger]
     }, orderController.updateOrder);
 }
 

@@ -77,7 +77,7 @@ export const getDepartments = async (request, reply) => {
 
     if (!org_owner) {
         if (!org_member || !org_member.permissions.includes("view_org_departments")) {
-            return reply.code(403).send({ error: "You are not authorized to view org deperments" });
+            return reply.code(403).send({ error: "You are not authorized to view org depertments" });
         }
     }
 
@@ -112,7 +112,7 @@ export const getDepartmentById = async (request, reply) => {
 
     if (!org_owner) {
         if (!org_member || !org_member.permissions.includes("view_org_departments")) {
-            return reply.code(403).send({ error: "You are not authorized to view org deperments" });
+            return reply.code(403).send({ error: "You are not authorized to view org depertments" });
         }
     }
 
@@ -155,7 +155,7 @@ export const updateDepartment = async (request, reply) => {
 
     if (!org_owner) {
         if (!org_member || !org_member.permissions.includes("update_org_departments")) {
-            return reply.code(403).send({ error: "You are not authorized to update org deperments" });
+            return reply.code(403).send({ error: "You are not authorized to update org depertments" });
         }
     }
 
@@ -190,7 +190,7 @@ export const deleteDepartment = async (request, reply) => {
     const { id } = request.params;
 
     if (!id) {
-      return reply.code(400).send({ error: "Missing required field: organization id" })
+      return reply.code(400).send({ error: "Missing required field: department id" })
     }
 
     const org_owner = await Organization.findOne({ 

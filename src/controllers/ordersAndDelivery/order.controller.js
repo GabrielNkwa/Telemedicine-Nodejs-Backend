@@ -28,6 +28,7 @@ const frontendFields = {
   "discount_code": "SUMMER25" 
 }
 
+// Checkout controller
 export const checkout = async (request, reply) => {
   const userId = request.user._id;
   const session = await mongoose.startSession();
@@ -43,26 +44,26 @@ export const checkout = async (request, reply) => {
       return reply.status(400).send({ message: "Cart is empty" });
     }
 
-    // Calculate subtotal
+    // ===================== Subtotal =====================
     const subtotal = cart.items.reduce(
       (sum, item) => sum + item.quantity * item.unit_price,
       0
     );
 
-    // ===================== Dynamic Delivery Fee =====================
+    // ===================== Delivery Fee =====================
     const deliveryFeeDoc = await DeliveryFee.findOne({ is_active: true })
       .sort({ createdAt: -1 })
       .session(session);
     const deliveryFee = deliveryFeeDoc ? deliveryFeeDoc.amount : 500;
 
-    // ===================== Dynamic Tax Config =====================
+    // ===================== Tax Config =====================
     const taxConfigDoc = await TaxConfig.findOne({ is_active: true })
       .sort({ createdAt: -1 })
       .session(session);
     const taxRate = taxConfigDoc ? taxConfigDoc.vat_percentage : 7.5;
     const tax = subtotal * (taxRate / 100);
 
-    // ===================== Dynamic Discount =====================
+    // ===================== Discount =====================
     let discount = 0;
     if (request.body.discount_code) {
       const discountDoc = await Discount.findOne({
@@ -88,7 +89,9 @@ export const checkout = async (request, reply) => {
     const totalAmount = subtotal + deliveryFee + tax - discount;
 
     // ===================== Platform Fee =====================
-    const feeDoc = await PlatformFee.findOne({ is_active: true }).sort({ createdAt: -1 }).session(session);
+    const feeDoc = await PlatformFee.findOne({ is_active: true })
+      .sort({ createdAt: -1 })
+      .session(session);
     const platformFeePercentage = feeDoc ? feeDoc.current_fee_percentage : 10;
     const platformFee = (subtotal * platformFeePercentage) / 100;
     const vendorPayout = subtotal - platformFee;
@@ -152,8 +155,8 @@ export const checkout = async (request, reply) => {
 
     if (orderItems.length !== cart.items.length) {
       await session.abortTransaction();
-      return reply.status(400).send({ 
-        message: "Some medications in cart are no longer available" 
+      return reply.status(400).send({
+        message: "Some medications in cart are no longer available",
       });
     }
 
@@ -164,7 +167,6 @@ export const checkout = async (request, reply) => {
     await cart.save({ session });
 
     await session.commitTransaction();
-    session.endSession();
 
     return reply.status(201).send({
       message: "Checkout successful",
@@ -173,19 +175,19 @@ export const checkout = async (request, reply) => {
     });
   } catch (error) {
     await session.abortTransaction();
-    session.endSession();
     request.log.error(error);
     return reply.status(500).send({ message: "Checkout failed", error });
+  } finally {
+    // Always release session
+    session.endSession();
   }
 };
 
-/**
- * Get orders for a user (customer)
- */
+// Get orders for a user (customer) with pagination
 export const getUserOrders = async (request, reply) => {
   try {
     const userId = request.user._id;
-    const { status, startDate, endDate } = request.query;
+    const { status, startDate, endDate, page = 1, limit = 10 } = request.query;
 
     const filter = { customer_id: userId };
 
@@ -196,22 +198,41 @@ export const getUserOrders = async (request, reply) => {
       if (endDate) filter.createdAt.$lte = new Date(endDate);
     }
 
-    const orders = await Order.find(filter).sort({ createdAt: -1 });
-    return reply.code(200).send(orders);
+    // Convert page and limit to numbers
+    const pageNumber = parseInt(page, 10);
+    const limitNumber = parseInt(limit, 10);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // Fetch orders with pagination
+    const orders = await Order.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNumber);
+
+    // Get total count for pagination metadata
+    const totalOrders = await Order.countDocuments(filter);
+
+    return reply.code(200).send({
+      orders,
+      pagination: {
+        total: totalOrders,
+        page: pageNumber,
+        limit: limitNumber,
+        totalPages: Math.ceil(totalOrders / limitNumber),
+      },
+    });
   } catch (error) {
     request.log.error(error);
     return reply.code(500).send({ message: "Failed to fetch user orders", error });
   }
 };
 
-/**
- * Get orders for an organization (pharmacy)
- */
+// Get orders for an organization (pharmacy) with pagination
 export const getOrganizationOrders = async (request, reply) => {
   try {
     const userId = request.user._id;
     const organization_id = request.organization_id;
-    const { status, startDate, endDate } = request.query;
+    const { status, startDate, endDate, page = 1, limit = 10 } = request.query;
 
     // Check if org owner
     const org_owner = await Organization.findOne({
@@ -239,35 +260,59 @@ export const getOrganizationOrders = async (request, reply) => {
       if (endDate) filter.createdAt.$lte = new Date(endDate);
     }
 
-    const orders = await Order.find(filter).sort({ createdAt: -1 });
-    return reply.code(200).send(orders);
+    // Convert page and limit to numbers
+    const pageNumber = parseInt(page, 10);
+    const limitNumber = parseInt(limit, 10);
+    const skip = (pageNumber - 1) * limitNumber;
+
+    // Fetch orders with pagination
+    const orders = await Order.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNumber);
+
+    // Get total count for pagination metadata
+    const totalOrders = await Order.countDocuments(filter);
+
+    return reply.code(200).send({
+      orders,
+      pagination: {
+        total: totalOrders,
+        page: pageNumber,
+        limit: limitNumber,
+        totalPages: Math.ceil(totalOrders / limitNumber),
+      },
+    });
   } catch (error) {
     request.log.error(error);
     return reply.code(500).send({ message: "Failed to fetch organization orders", error });
   }
 };
 
-/**
- * Update order (organization only, with permission check)
- */
+// Update order (organization only, with permission check)
 export const updateOrder = async (request, reply) => {
   try {
     const { orderId } = request.params;
-    const updates = request.body;
     const userId = request.user._id;
     const organization_id = request.organization_id;
+    const updates = {};
 
-    // Check if org owner
-    const org_owner = await Organization.findOne({
-      _id: organization_id,
-      created_by: userId,
-    });
+    if (request.body.order_status !== undefined) updates.order_status = request.body.order_status;
+    if (request.body.delivery_method !== undefined) updates.delivery_method = request.body.delivery_method;
+    if (request.body.delivery_address !== undefined) updates.delivery_address = request.body.delivery_address;
 
-    // Check if org member with permission
-    const org_member = await OrganizationMember.findOne({
-      organization_id,
-      user_id: userId,
-    });
+    // Check permissions
+    const [org_owner, org_member] = await Promise.all([
+        Organization.findOne({ 
+          _id: organization_id,
+          created_by: userId, 
+        }),
+        OrganizationMember.findOne({ 
+          organization_id,
+          user_id: userId,
+          status: "active" 
+        })
+    ]);
 
     if (!org_owner) {
       if (!org_member || !org_member.permissions.includes("update_orders")) {
@@ -275,7 +320,12 @@ export const updateOrder = async (request, reply) => {
       }
     }
 
-    const order = await Order.findByIdAndUpdate(orderId, updates, { new: true });
+    const order = await Order.findOneAndUpdate(
+      { _id: orderId, pharmacy_id: organization_id },
+      updates,
+      { new: true }
+    );
+   
     if (!order) {
       return reply.code(404).send({ message: "Order not found" });
     }

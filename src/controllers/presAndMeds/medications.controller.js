@@ -96,7 +96,7 @@ export async function updateMedication(request, reply) {
     const { id } = request.params;
 
     if (!id) {
-      return reply.code(400).send({ error: "Missing required field: organization id" })
+      return reply.code(400).send({ error: "Missing required field: medication id" })
     }
 
     const orgId =
@@ -247,7 +247,7 @@ export async function deleteMedication(request, reply) {
     const { id } = request.params;
 
     if (!id) {
-      return reply.code(400).send({ error: "Missing required field: organization id" })
+      return reply.code(400).send({ error: "Missing required field: medication id" })
     }
 
     const orgId =

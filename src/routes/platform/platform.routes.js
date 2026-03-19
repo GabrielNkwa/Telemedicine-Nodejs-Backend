@@ -115,10 +115,11 @@ export default async function platformConfigRoutes(fastify, option) {
     fastify.post("/platform/admin/discount/upsert", {
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger]
     }, async (request, reply) => {
-        const { code } = request.body;
+        const code = request.body?.code?.trim();
         if (!code) {
             return reply.code(400).send({ error: "Discount code is required" });
         }
+        request.body.code = code;
         await redis.del(`platform:discount:${code}`);
         return discountController.upsertDiscount(request, reply);
     });

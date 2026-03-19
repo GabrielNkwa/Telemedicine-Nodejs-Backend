@@ -1,15 +1,15 @@
-// {
-//   "organization_id": "6987bdc870cc8b3c3b582999",
-//   "user_id": "697b00f47c197b60eeb60b4a",
-//   "role_in_organization": "doctor",
-//   "permissions": ["view_patients", "update_records"],
-//   "employment_type": "full_time",
-//   "status": "active"
-// }
-
 import { validateOrgPermissions } from "../../utils/orgPermValidator.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
 import Organization from "../../models/organizations/organization.model.js";
+
+const frontendFields = {
+  "organization_id": "6987bdc870cc8b3c3b582999",
+  "user_id": "697b00f47c197b60eeb60b4a",
+  "role_in_organization": "doctor",
+  "permissions": ["view_patients", "update_records"],
+  "employment_type": "full_time",
+  "status": "active"
+}
 
 // Create a new member
 export const createMember = async (request, reply) => {
@@ -26,8 +26,7 @@ export const createMember = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId,
-            status: "active",
+            user_id: userId
         });
 
         if (!organization) {

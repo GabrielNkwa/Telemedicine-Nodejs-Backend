@@ -1,9 +1,7 @@
 import TaxConfig from "../../models/platform/tax.model.js";
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
-/**
- * Get current tax config
- */
+// Get current tax config
 export const getTaxConfig = async (request, reply) => {
     try {
         const taxDoc = await TaxConfig.findOne({ is_active: true }).sort({ createdAt: -1 });
@@ -17,9 +15,7 @@ export const getTaxConfig = async (request, reply) => {
     }
 };
 
-/**
- * Update tax config
- */
+// Update tax config
 export const updateTaxConfig = async (request, reply) => {
     try {
         const { newRate } = request.body;
