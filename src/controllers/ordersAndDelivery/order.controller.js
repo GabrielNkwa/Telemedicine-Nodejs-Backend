@@ -44,141 +44,154 @@ export const checkout = async (request, reply) => {
       return reply.status(400).send({ message: "Cart is empty" });
     }
 
-    // ===================== Subtotal =====================
-    const subtotal = cart.items.reduce(
-      (sum, item) => sum + item.quantity * item.unit_price,
-      0
-    );
+    // Group items by pharmacy
+    const itemsByPharmacy = cart.items.reduce((groups, item) => {
+      if (!item.medication_id) return groups;
+      const pharmacyId = item.medication_id.pharmacy_id.toString();
+      if (!groups[pharmacyId]) groups[pharmacyId] = [];
+      groups[pharmacyId].push(item);
+      return groups;
+    }, {});
 
-    // ===================== Delivery Fee =====================
-    const deliveryFeeDoc = await DeliveryFee.findOne({ is_active: true })
-      .sort({ createdAt: -1 })
-      .session(session);
+    // Fetch global configs once
+    const [deliveryFeeDoc, taxConfigDoc, feeDoc] = await Promise.all([
+      DeliveryFee.findOne({ is_active: true }).sort({ createdAt: -1 }).session(session),
+      TaxConfig.findOne({ is_active: true }).sort({ createdAt: -1 }).session(session),
+      PlatformFee.findOne({ is_active: true }).sort({ createdAt: -1 }).session(session),
+    ]);
+
     const deliveryFee = deliveryFeeDoc ? deliveryFeeDoc.amount : 500;
-
-    // ===================== Tax Config =====================
-    const taxConfigDoc = await TaxConfig.findOne({ is_active: true })
-      .sort({ createdAt: -1 })
-      .session(session);
     const taxRate = taxConfigDoc ? taxConfigDoc.vat_percentage : 7.5;
-    const tax = subtotal * (taxRate / 100);
+    const platformFeePercentage = feeDoc ? feeDoc.current_fee_percentage : 10;
 
-    // ===================== Discount =====================
-    let discount = 0;
-    if (request.body.discount_code) {
-      const discountDoc = await Discount.findOne({
-        code: request.body.discount_code,
-        is_active: true,
-      }).session(session);
+    const createdOrders = [];
+    const createdPayments = [];
 
-      if (discountDoc) {
-        const now = new Date();
-        const withinRange =
-          (!discountDoc.start_date || now >= discountDoc.start_date) &&
-          (!discountDoc.end_date || now <= discountDoc.end_date);
+    for (const [pharmacyId, items] of Object.entries(itemsByPharmacy)) {
+      try {
+        // ===================== Subtotal =====================
+        const subtotal = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
 
-        if (withinRange) {
-          discount =
-            discountDoc.discount_type === "percentage"
-              ? (subtotal * discountDoc.value) / 100
-              : discountDoc.value;
+        // ===================== Tax =====================
+        const tax = subtotal * (taxRate / 100);
+
+        // ===================== Discount =====================
+        let discount = 0;
+        if (request.body.discount_code) {
+          const discountDoc = await Discount.findOne({
+            code: request.body.discount_code,
+            is_active: true,
+          }).session(session);
+
+          if (discountDoc) {
+            const now = new Date();
+            const withinRange =
+              (!discountDoc.start_date || now >= discountDoc.start_date) &&
+              (!discountDoc.end_date || now <= discountDoc.end_date);
+
+            if (withinRange) {
+              discount =
+                discountDoc.discount_type === "percentage"
+                  ? (subtotal * discountDoc.value) / 100
+                  : discountDoc.value;
+            }
+          }
         }
+
+        const totalAmount = subtotal + deliveryFee + tax - discount;
+
+        // ===================== Platform Fee =====================
+        const platformFee = (subtotal * platformFeePercentage) / 100;
+        const vendorPayout = subtotal - platformFee;
+
+        // ===================== Payment =====================
+        const payment = await Payment.create(
+          [
+            {
+              payer_user_id: userId,
+              payee_organization_id: pharmacyId,
+              payment_type: "medication",
+              amount: totalAmount,
+              currency: "USD",
+              payment_method: request.body.payment_method,
+              payment_status: "pending",
+              transaction_reference: `TX-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+              payment_gateway: request.body.payment_gateway,
+            },
+          ],
+          { session }
+        );
+
+        // ===================== Order =====================
+        const order = await Order.create(
+          [
+            {
+              order_number: `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+              customer_id: userId,
+              pharmacy_id: pharmacyId,
+              order_type: request.body.order_type,
+              order_status: "pending",
+              payment_id: payment[0]._id,
+              payment_status: "pending",
+              subtotal,
+              delivery_fee: deliveryFee,
+              tax,
+              discount,
+              total_amount: totalAmount,
+              delivery_method: request.body.delivery_method,
+              delivery_address: request.body.delivery_address,
+              platform_fee_percentage: platformFeePercentage,
+              platform_fee: platformFee,
+              vendor_payout: vendorPayout,
+            },
+          ],
+          { session }
+        );
+
+        // ===================== Order Items =====================
+        const orderItems = items.map((i) => ({
+          order_id: order[0]._id,
+          medication_id: i.medication_id._id,
+          product_name: i.medication_id.name,
+          quantity: i.quantity,
+          unit_price: i.unit_price,
+          total_price: i.quantity * i.unit_price,
+          status: "pending",
+        }));
+
+        await OrderItem.insertMany(orderItems, { session });
+
+        createdOrders.push(order[0]);
+        createdPayments.push(payment[0]);
+      } catch (pharmacyError) {
+        request.log.error(`Failed to process pharmacy ${pharmacyId}:`, pharmacyError);
+        // Skip this pharmacy but continue with others
       }
     }
 
-    const totalAmount = subtotal + deliveryFee + tax - discount;
-
-    // ===================== Platform Fee =====================
-    const feeDoc = await PlatformFee.findOne({ is_active: true })
-      .sort({ createdAt: -1 })
-      .session(session);
-    const platformFeePercentage = feeDoc ? feeDoc.current_fee_percentage : 10;
-    const platformFee = (subtotal * platformFeePercentage) / 100;
-    const vendorPayout = subtotal - platformFee;
-
-    // ===================== Payment =====================
-    const payment = await Payment.create(
-      [
-        {
-          payer_user_id: userId,
-          payee_organization_id: request.body.pharmacy_id,
-          payment_type: "medication",
-          amount: totalAmount,
-          currency: "USD",
-          payment_method: request.body.payment_method,
-          payment_status: "pending",
-          transaction_reference: `TX-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
-          payment_gateway: request.body.payment_gateway,
-        },
-      ],
-      { session }
-    );
-
-    // ===================== Order =====================
-    const order = await Order.create(
-      [
-        {
-          order_number: `ORD-${Date.now()}`,
-          customer_id: userId,
-          pharmacy_id: request.body.pharmacy_id,
-          order_type: request.body.order_type,
-          order_status: "pending",
-          payment_id: payment[0]._id,
-          payment_status: "pending",
-          subtotal,
-          delivery_fee: deliveryFee,
-          tax,
-          discount,
-          total_amount: totalAmount,
-          delivery_method: request.body.delivery_method,
-          delivery_address: request.body.delivery_address,
-          platform_fee_percentage: platformFeePercentage,
-          platform_fee: platformFee,
-          vendor_payout: vendorPayout,
-        },
-      ],
-      { session }
-    );
-
-    // ===================== Order Items =====================
-    const orderItems = cart.items
-      .filter((item) => item.medication_id != null)
-      .map((item) => ({
-        order_id: order[0]._id,
-        medication_id: item.medication_id._id,
-        product_name: item.medication_id.name,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        total_price: item.quantity * item.unit_price,
-        status: "pending",
-      }));
-
-    if (orderItems.length !== cart.items.length) {
+    if (createdOrders.length === 0) {
       await session.abortTransaction();
-      return reply.status(400).send({
-        message: "Some medications in cart are no longer available",
-      });
+      return reply.status(500).send({ message: "Checkout failed for all pharmacies" });
     }
 
-    await OrderItem.insertMany(orderItems, { session });
-
     // ===================== Cart Update =====================
-    cart.status = "checked_out";
+    cart.status = "pending_checkout";
     await cart.save({ session });
 
     await session.commitTransaction();
 
     return reply.status(201).send({
-      message: "Checkout successful",
-      order: order[0],
-      payment: payment[0],
+      message: "Checkout successful, proceed to payment.",
+      results: createdOrders.map((order, idx) => ({
+        order,
+        payment: createdPayments[idx],
+      })),
     });
   } catch (error) {
     await session.abortTransaction();
     request.log.error(error);
     return reply.status(500).send({ message: "Checkout failed", error });
   } finally {
-    // Always release session
     session.endSession();
   }
 };
@@ -252,7 +265,8 @@ export const getOrganizationOrders = async (request, reply) => {
       }
     }
 
-    const filter = { pharmacy_id: organization_id };
+    // Build filter for orders
+    const filter = {};
     if (status) filter.order_status = status;
     if (startDate || endDate) {
       filter.createdAt = {};
@@ -260,19 +274,31 @@ export const getOrganizationOrders = async (request, reply) => {
       if (endDate) filter.createdAt.$lte = new Date(endDate);
     }
 
-    // Convert page and limit to numbers
+    // Pagination setup
     const pageNumber = parseInt(page, 10);
     const limitNumber = parseInt(limit, 10);
     const skip = (pageNumber - 1) * limitNumber;
 
-    // Fetch orders with pagination
-    const orders = await Order.find(filter)
+    // 🔑 Step 1: Find order items belonging to this organization
+    const orgOrderItems = await OrderItem.find({ medication_id: { $ne: null } })
+      .populate({
+        path: "medication_id",
+        match: { pharmacy_id: organization_id }, // only items from this pharmacy
+      });
+
+    // Filter out items where medication_id didn’t match
+    const validItems = orgOrderItems.filter(item => item.medication_id != null);
+
+    // 🔑 Step 2: Extract unique order IDs
+    const orderIds = [...new Set(validItems.map(item => item.order_id.toString()))];
+
+    // 🔑 Step 3: Query orders restricted to those IDs
+    const orders = await Order.find({ ...filter, _id: { $in: orderIds } })
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNumber);
 
-    // Get total count for pagination metadata
-    const totalOrders = await Order.countDocuments(filter);
+    const totalOrders = await Order.countDocuments({ ...filter, _id: { $in: orderIds } });
 
     return reply.code(200).send({
       orders,

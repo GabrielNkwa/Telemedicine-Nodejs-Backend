@@ -1,9 +1,6 @@
 import OrderItem from "../../models/ordersAndDelivery/orderItems.model.js";
-import Order from "../../models/ordersAndDelivery/orders.model.js";
 import Organization from "../../models/organizations/organization.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
-
-
 
 // Get order items for a user
 export const getUserOrderItems = async (request, reply) => {

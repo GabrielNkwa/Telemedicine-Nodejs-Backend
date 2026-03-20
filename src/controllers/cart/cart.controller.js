@@ -1,4 +1,5 @@
 import Cart from "../../models/cart/cart.model.js";
+import MedicationInventory from "../../models/presAndMeds/medicationInv.model.js"
 
 // CREATE or ADD item to cart
 export const addToCart = async (request, reply) => {
@@ -12,6 +13,29 @@ export const addToCart = async (request, reply) => {
 
         if (quantity < 1) {
             return reply.code(400).send({ error: "Quantity must be at least 1" });
+        }
+
+        // 🔑 Check inventory status
+        const inventory = await MedicationInventory.findOne({ 
+            inventory_id, 
+            medication_id 
+        });
+
+        if (!inventory) {
+            return reply.code(404).send({ error: "Medication inventory not found" });
+        }
+
+        // Only allow if status is in_stock or low_stock AND quantity_in_stock > 0
+        if (
+            !["in_stock", "low_stock"].includes(inventory.status) ||
+            inventory.quantity_in_stock <= 0
+        ) {
+            return reply.code(400).send({ error: "Medication is not available for purchase" });
+        }
+
+        // Also check requested quantity doesn’t exceed available stock
+        if (quantity > inventory.quantity_in_stock) {
+            return reply.code(400).send({ error: "Requested quantity exceeds available stock" });
         }
 
         let cart = await Cart.findOne({ user_id: userId, status: "active" });
