@@ -9,6 +9,7 @@ import TaxConfig from "../../models/platform/tax.model.js";
 import Discount from "../../models/platform/discount.model.js";
 import Organization from "../../models/organizations/organization.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
+import MedicationInventory from "../../models/presAndMeds/medicationInv.model.js";
 import crypto from "crypto";
 
 const frontendFields = {
@@ -47,7 +48,7 @@ export const checkout = async (request, reply) => {
     // Group items by pharmacy
     const itemsByPharmacy = cart.items.reduce((groups, item) => {
       if (!item.medication_id) return groups;
-      const pharmacyId = item.medication_id.pharmacy_id.toString();
+      const pharmacyId = item.medication_id.organization_id.toString();
       if (!groups[pharmacyId]) groups[pharmacyId] = [];
       groups[pharmacyId].push(item);
       return groups;
@@ -67,8 +68,54 @@ export const checkout = async (request, reply) => {
     const createdOrders = [];
     const createdPayments = [];
 
+    // Compute cart-wide subtotal
+    const cartSubtotal = cart.items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+
+    let discount = 0;
+    if (request.body.discount_code) {
+      const discountDoc = await Discount.findOne({
+        code: request.body.discount_code,
+        is_active: true,
+      }).session(session);
+
+      if (discountDoc) {
+        const now = new Date();
+        const withinRange =
+          (!discountDoc.start_date || now >= discountDoc.start_date) &&
+          (!discountDoc.end_date || now <= discountDoc.end_date);
+
+        if (withinRange) {
+          discount =
+            discountDoc.discount_type === "percentage"
+              ? (cartSubtotal * discountDoc.value) / 100
+              : discountDoc.value;
+        }
+      }
+    }
+
+
     for (const [pharmacyId, items] of Object.entries(itemsByPharmacy)) {
       try {
+        // 🔑 Validate each item against live inventory
+        for (const item of items) {
+          const inventory = await MedicationInventory.findById(item.inventory_id).session(session);
+          if (!inventory) {
+            throw new Error("Medication inventory not found");
+          }
+
+          if (!["in_stock", "low_stock"].includes(inventory.status) || inventory.quantity_in_stock <= 0) {
+            throw new Error("Medication is not available for purchase");
+          }
+
+          if (item.quantity > inventory.quantity_in_stock) {
+            throw new Error("Requested quantity exceeds available stock");
+          }
+
+          // Decrement/reserve stock
+          inventory.quantity_in_stock -= item.quantity;
+          await inventory.save({ session });
+        }
+
         // ===================== Subtotal =====================
         const subtotal = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
 
@@ -76,29 +123,9 @@ export const checkout = async (request, reply) => {
         const tax = subtotal * (taxRate / 100);
 
         // ===================== Discount =====================
-        let discount = 0;
-        if (request.body.discount_code) {
-          const discountDoc = await Discount.findOne({
-            code: request.body.discount_code,
-            is_active: true,
-          }).session(session);
+        const pharmacyDiscount = (subtotal / cartSubtotal) * discount;
 
-          if (discountDoc) {
-            const now = new Date();
-            const withinRange =
-              (!discountDoc.start_date || now >= discountDoc.start_date) &&
-              (!discountDoc.end_date || now <= discountDoc.end_date);
-
-            if (withinRange) {
-              discount =
-                discountDoc.discount_type === "percentage"
-                  ? (subtotal * discountDoc.value) / 100
-                  : discountDoc.value;
-            }
-          }
-        }
-
-        const totalAmount = subtotal + deliveryFee + tax - discount;
+        const totalAmount = subtotal + deliveryFee + tax - pharmacyDiscount;
 
         // ===================== Platform Fee =====================
         const platformFee = (subtotal * platformFeePercentage) / 100;
@@ -136,7 +163,7 @@ export const checkout = async (request, reply) => {
               subtotal,
               delivery_fee: deliveryFee,
               tax,
-              discount,
+              discount: pharmacyDiscount,
               total_amount: totalAmount,
               delivery_method: request.body.delivery_method,
               delivery_address: request.body.delivery_address,
@@ -164,8 +191,9 @@ export const checkout = async (request, reply) => {
         createdOrders.push(order[0]);
         createdPayments.push(payment[0]);
       } catch (pharmacyError) {
-        request.log.error(`Failed to process pharmacy ${pharmacyId}:`, pharmacyError);
-        // Skip this pharmacy but continue with others
+        await session.abortTransaction();
+        request.log.error(`Checkout failed for pharmacy ${pharmacyId}:`, pharmacyError);
+        return reply.status(500).send({ message: "Checkout failed", error: pharmacyError });
       }
     }
 
@@ -266,7 +294,7 @@ export const getOrganizationOrders = async (request, reply) => {
     }
 
     // Build filter for orders
-    const filter = {};
+    const filter = { pharmacy_id: organization_id };
     if (status) filter.order_status = status;
     if (startDate || endDate) {
       filter.createdAt = {};
@@ -279,26 +307,12 @@ export const getOrganizationOrders = async (request, reply) => {
     const limitNumber = parseInt(limit, 10);
     const skip = (pageNumber - 1) * limitNumber;
 
-    // 🔑 Step 1: Find order items belonging to this organization
-    const orgOrderItems = await OrderItem.find({ medication_id: { $ne: null } })
-      .populate({
-        path: "medication_id",
-        match: { pharmacy_id: organization_id }, // only items from this pharmacy
-      });
-
-    // Filter out items where medication_id didn’t match
-    const validItems = orgOrderItems.filter(item => item.medication_id != null);
-
-    // 🔑 Step 2: Extract unique order IDs
-    const orderIds = [...new Set(validItems.map(item => item.order_id.toString()))];
-
-    // 🔑 Step 3: Query orders restricted to those IDs
-    const orders = await Order.find({ ...filter, _id: { $in: orderIds } })
+    const orders = await Order.find(filter)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNumber);
 
-    const totalOrders = await Order.countDocuments({ ...filter, _id: { $in: orderIds } });
+    const totalOrders = await Order.countDocuments(filter);
 
     return reply.code(200).send({
       orders,
