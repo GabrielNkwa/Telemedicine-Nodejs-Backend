@@ -1,4 +1,5 @@
 import * as ProviderController from "../../controllers/insurance/insuranceProvider.controller.js";
+import * as insuranceProviderSchema from "../../schemas/insurance/insuranceProvider.schema.js"
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import { isOrgAdminOrSuperAdmin } from "../../middleware/isAdmin.middleware.js";
@@ -10,6 +11,7 @@ async function insuranceProviderRoutes(fastify, options) {
     // CREATE (Admin only)
     fastify.post("/insurance/provider/create", {
         preHandler: [fastify.authenticate, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
+        schema: insuranceProviderSchema.createProviderSchema
     }, async (request, reply) => {
         await parseImageUpload(request);
         const result = await ProviderController.createProvider(request, reply);
@@ -23,7 +25,8 @@ async function insuranceProviderRoutes(fastify, options) {
 
     // LIST Providers (cache enabled)
     fastify.get("/insurance/providers/all", {
-        preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
+        schema: insuranceProviderSchema.listProvidersSchema
     }, async (request, reply) => {
         const cacheKey = "insurance:providers:list";
 
@@ -49,7 +52,8 @@ async function insuranceProviderRoutes(fastify, options) {
 
     // GET Provider by ID
     fastify.get("/insurance/provider/:id", {
-        preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
+        schema: insuranceProviderSchema.getProviderSchema
     }, async (request, reply) => {
         const cacheKey = `insurance:provider:${request.params.id}`;
         const cachedProvider = await redis.get(cacheKey);
@@ -70,6 +74,7 @@ async function insuranceProviderRoutes(fastify, options) {
     // UPDATE Provider (Admin only)
     fastify.put("/insurance/provider/:id/update", {
         preHandler: [fastify.authenticate, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
+        schema: insuranceProviderSchema.updateProviderSchema
     }, async (request, reply) => {
         await parseImageUpload(request);
         await redis.del("insurance:providers:list");
@@ -79,7 +84,8 @@ async function insuranceProviderRoutes(fastify, options) {
 
     // DELETE Provider (Admin only)
     fastify.delete("/insurance/provider/:id/delete", {
-        preHandler: [fastify.authenticate, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
+        schema: insuranceProviderSchema.deleteProviderSchema
     }, async (request, reply) => {
         await redis.del("insurance:providers:list");
         await redis.del(`insurance:provider:${request.params.id}`);

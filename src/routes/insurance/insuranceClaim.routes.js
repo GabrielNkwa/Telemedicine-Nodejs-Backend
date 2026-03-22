@@ -1,5 +1,6 @@
 // routes/insuranceClaimRoutes.js
 import * as insuranceClaimController from "../../controllers/insurance/insuranceClaim.controller.js"
+import * as insuranceClaimSchema from "../../schemas/insurance/insuranceClaim.schema.js"
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
@@ -11,6 +12,7 @@ export default async function insuranceClaimRoutes(fastify, options) {
     // CREATE Claim (Patients only)
     fastify.post("/insurance/claims/create", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: insuranceClaimSchema.createClaimSchema
     }, async (request, reply) => {
         const result = await insuranceClaimController.createClaim(request, reply);
         // Invalidate cache only on successful creation
@@ -23,6 +25,7 @@ export default async function insuranceClaimRoutes(fastify, options) {
     // LIST Claims by Patient (cache enabled)
     fastify.get("/insurance/claims/:patient_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: insuranceClaimSchema.getPatientClaimsSchema
     }, async (request, reply) => {
         const cacheKey = `insurance:claims:${request.params.patient_id}`;
         const cachedClaims = await redis.get(cacheKey);
@@ -43,6 +46,7 @@ export default async function insuranceClaimRoutes(fastify, options) {
     // GET Claim by ID (cache enabled)
     fastify.get("/insurance/claims/:id/one", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: insuranceClaimSchema.getClaimByIdSchema
     }, async (request, reply) => {
         const cacheKey = `insurance:claim:${request.params.id}`;
         const cachedClaim = await redis.get(cacheKey);
@@ -63,6 +67,7 @@ export default async function insuranceClaimRoutes(fastify, options) {
     // UPDATE Claim Status (Admin only)
     fastify.patch("/insurance/claims/:id/status", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, isOrgAdminOrSuperAdmin, dataAccessLogger],
+        schema: insuranceClaimSchema.updateClaimStatusSchema
     }, async (request, reply) => {
         const result = await insuranceClaimController.updateClaimStatus(request, reply);
         // Invalidate cache after update
