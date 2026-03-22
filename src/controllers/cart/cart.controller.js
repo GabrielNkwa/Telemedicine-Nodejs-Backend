@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Cart from "../../models/cart/cart.model.js";
 import MedicationInventory from "../../models/presAndMeds/medicationInv.model.js"
 
@@ -69,7 +70,8 @@ export const addToCart = async (request, reply) => {
             inventory_id: inventory._id, 
             medication_id, 
             quantity, 
-            inventory_unit_price });
+            unit_price: inventory_unit_price 
+        });
         await cart.save();
 
         return reply.code(201).send(cart);

@@ -47,7 +47,7 @@ export const checkout = async (request, reply) => {
 
     // Group items by pharmacy
     const itemsByPharmacy = cart.items.reduce((groups, item) => {
-      if (!item.medication_id) return groups;
+      if (!item.medication_id || !item.medication_id.organization_id) return groups;
       const pharmacyId = item.medication_id.organization_id.toString();
       if (!groups[pharmacyId]) groups[pharmacyId] = [];
       groups[pharmacyId].push(item);
@@ -123,7 +123,7 @@ export const checkout = async (request, reply) => {
         const tax = subtotal * (taxRate / 100);
 
         // ===================== Discount =====================
-        const pharmacyDiscount = (subtotal / cartSubtotal) * discount;
+        const pharmacyDiscount = cartSubtotal > 0 ? (subtotal / cartSubtotal) * discount : 0;
 
         const totalAmount = subtotal + deliveryFee + tax - pharmacyDiscount;
 
@@ -376,4 +376,3 @@ export const updateOrder = async (request, reply) => {
     return reply.code(500).send({ message: "Failed to update order", error });
   }
 };
-

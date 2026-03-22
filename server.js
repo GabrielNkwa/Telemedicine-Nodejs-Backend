@@ -70,6 +70,8 @@ import orgPermRoutes from './src/routes/organizations/orgPermission.routes.js'
 
 // Orders and Delivery Routes
 import checkoutRoutes from './src/routes/ordersAndDelivery/order.routes.js'
+import deliveryRoutes from './src/routes/ordersAndDelivery/deliveries.routes.js';
+import OrderRoutes from './src/routes/ordersAndDelivery/orderItems.routes.js';
 
 // Platform Config Routes
 import platformConfigRoutes from './src/routes/platform/platform.routes.js';
@@ -164,6 +166,8 @@ app.register(cartRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(orgPermRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(platformConfigRoutes, { prefix: "/api/v1", redis: redisClient })
 app.register(checkoutRoutes, { prefix: "/api/v1", redis: redisClient })
+app.register(deliveryRoutes, { prefix: "/api/v1" })
+app.register(OrderRoutes, { prefix: "/api/v1" })
 
 
 // Rate Limiter Hook against bots or DDoS attacks
