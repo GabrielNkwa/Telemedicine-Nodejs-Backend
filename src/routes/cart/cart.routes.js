@@ -1,5 +1,7 @@
 import * as cartController from "../../controllers/cart/cart.controller.js";
 import * as wishlistController from "../../controllers/cart/wishlist.controller.js";
+import * as cartSchema from "../../schemas/cart/cart.schema.js"
+import * as wishlistSchema from "../../schemas/cart/wishlis.schema.js"
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
@@ -10,6 +12,7 @@ export default async function cartRoutes(fastify, options) {
     // ADD item to cart
     fastify.post("/cart/add", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: cartSchema.addToCartSchema
     }, async (request, reply) => {
         const result = await cartController.addToCart(request, reply);
         await redis.del(`cart:${request.user._id}`);
@@ -19,6 +22,7 @@ export default async function cartRoutes(fastify, options) {
     // GET cart (cache enabled)
     fastify.get("/cart/user", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: cartSchema.getCartSchema
     }, async (request, reply) => {
         const cacheKey = `cart:${request.user._id}`;
         const cachedCart = await redis.get(cacheKey);
@@ -39,6 +43,7 @@ export default async function cartRoutes(fastify, options) {
     // UPDATE item quantity
     fastify.put("/cart/item/:itemId/update", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: cartSchema.updateCartItemSchema
     }, async (request, reply) => {
         const result = await cartController.updateCartItem(request, reply);
         if (reply.statusCode >= 200 && reply.statusCode < 300) {
@@ -50,6 +55,7 @@ export default async function cartRoutes(fastify, options) {
     // REMOVE item
     fastify.delete("/cart/item/:itemId", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: cartSchema.removeFromCartSchema
     }, async (request, reply) => {
         const result = await cartController.removeFromCart(request, reply);
         if (reply.statusCode >= 200 && reply.statusCode < 300) {
@@ -61,6 +67,7 @@ export default async function cartRoutes(fastify, options) {
     // WISHLIST ROUTES
     fastify.post("/wishlist/add", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: wishlistSchema.addToWishlistSchema
     }, async (request, reply) => {
         const result = await wishlistController.addToWishlist(request, reply);
         if (reply.statusCode >= 200 && reply.statusCode < 300) {
@@ -71,6 +78,7 @@ export default async function cartRoutes(fastify, options) {
 
     fastify.get("/wishlist/user", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: wishlistSchema.getWishlistSchema
     }, async (request, reply) => {
         const cacheKey = `wishlist:${request.user._id}`;
         const cachedWishlist = await redis.get(cacheKey);
@@ -90,6 +98,7 @@ export default async function cartRoutes(fastify, options) {
 
     fastify.delete("/wishlist/item/:itemId", {
         preHandler: [fastify.authenticate, checkActiveRole, checkUserProfile, dataAccessLogger],
+        schema: wishlistSchema.removeFromWishlistSchema
     }, async (request, reply) => {
         const result = await wishlistController.removeFromWishlist(request, reply);
         if (reply.statusCode >= 200 && reply.statusCode < 300) {

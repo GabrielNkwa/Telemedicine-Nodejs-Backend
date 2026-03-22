@@ -5,6 +5,7 @@ import {
   deleteAppointment,
   getAllUserAppointments
 } from "../../controllers/appointments/appointments.controller.js";
+import * as appointmentSchema from "../../schemas/appointments/appointments.schema.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
@@ -13,7 +14,8 @@ export default async function appointmentRoutes(fastify, option) {
     const redis = option.redis;
 
     fastify.post("/appointments/create", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: appointmentSchema.createAppointmentSchema 
         }, 
         async (request, reply) => {
             await redis.del(`appointments:${request.user._id}`)
@@ -23,7 +25,8 @@ export default async function appointmentRoutes(fastify, option) {
     );
 
     fastify.get("/appointments/all", {
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: appointmentSchema.getAllAppointmentsSchema
         },
         async (request, reply) => {
             const cacheKey = `appointments:all:${request.user._id}`
@@ -49,7 +52,8 @@ export default async function appointmentRoutes(fastify, option) {
     )
 
     fastify.get("/appointments/:id", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: appointmentSchema.getAppointmentSchema 
         },
         async (request, reply) => {
              const cacheKey = `appointments:${request.user._id}:${request.params.id}`
@@ -75,7 +79,8 @@ export default async function appointmentRoutes(fastify, option) {
     );
 
     fastify.patch("/appointments/:appointment_id/update", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: appointmentSchema.updateAppointmentSchema 
         },
         async (request, reply) => {
             await redis.del(`appointments:all:${request.user._id}`);
@@ -85,7 +90,8 @@ export default async function appointmentRoutes(fastify, option) {
     );
 
     fastify.delete("/appointments/:id/delete", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: appointmentSchema.deleteAppointmentSchema
         },
         async (request, reply) => {
             await redis.del(`appointments:all:${request.user._id}`);

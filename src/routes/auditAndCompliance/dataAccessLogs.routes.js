@@ -1,4 +1,5 @@
 import { checkPatientRole, checkActiveRole } from "../../middleware/roleStatus.middleware.js";
+import * as dataAccessLogsSchema from "../../schemas/auditAndCompliance/dataAccessLogs.schema.js"
 import checkAdminRole from "../../middleware/isAdmin.middleware.js"
 import { 
     getDataAccessLogs,
@@ -10,10 +11,12 @@ async function dataAccessLogRoutes(fastify, options) {
 
     fastify.get("/data-access-logs/all", {
         preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger],
+        schema: dataAccessLogsSchema.getDataAccessLogsSchema
     }, getDataAccessLogs);
 
     fastify.get("/data-access-logs/user/:user_id", {
         preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger],
+        schema: dataAccessLogsSchema.getDataAccessLogsByUserIdSchema
     }, getDataAccessLogsByUserId);
 
 }

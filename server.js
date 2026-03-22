@@ -9,6 +9,9 @@ import helmet from "@fastify/helmet"
 import { RateLimiterRedis } from "rate-limiter-flexible"; 
 import Redis from "ioredis";
 import fastifyCors from "@fastify/cors";
+import fastifySwagger from "@fastify/swagger";
+import fastifySwaggerUI from "@fastify/swagger-ui";
+
 
 import connectToDB from "./src/database/db.js";
 import config from './src/utils/config.js';
@@ -94,6 +97,30 @@ await app.register(fastifyCors, {
   origin: process.env.FRONTEND_URL,
   credentials: true,
 })
+
+// Swagger docs generation
+await app.register(fastifySwagger, {
+  openapi: {
+    info: {
+      title: "Marcusina Telemedicine",
+      description: "API endpoints for Marcusina healthcare platform",
+      version: "1.0.0"
+    },
+    servers: [
+      { url: "http://localhost:3000/api/v1" }
+    ]
+  }
+});
+
+await app.register(fastifySwaggerUI, {
+  routePrefix: "/docs",   // URL where docs will be available
+  uiConfig: {
+    docExpansion: "list", // expand endpoints list
+    deepLinking: false
+  },
+  staticCSP: true,
+  transformStaticCSP: (header) => header
+});
 
 // Rate Limiter setup 
 const rateLimiter = new RateLimiterRedis({
