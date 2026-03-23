@@ -8,8 +8,7 @@ import {
   getUserOrganisations,
   deleteOrganization
 } from "../../controllers/organization/organization.controller.js";
-
-// import { createOrganizationSchema } from "../../schemas/organization.schema.js";
+import *  as organizationSchema from "../../schemas/organization/organization.schema.js"
 import parseImageUpload from "../../middleware/imageUpload.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
@@ -23,7 +22,8 @@ export default async function organizationRoutes(fastify, option) {
     fastify.post(
         "/organization/create", 
         { 
-            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ], 
+            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: organizationSchema.createOrganizationSchema 
         },
         async (request, reply) => {
             await parseImageUpload(request);
@@ -36,7 +36,8 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.get(
         "/organizations/all", { 
-            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ] 
+            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
+            schema: organizationSchema.listOrganizationsSchema 
         }, 
         async (request, reply) => {
             const cacheKey = `organizations:all`;
@@ -60,7 +61,8 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.get(
         "/organizations/user", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+            schema: organizationSchema.getUserOrganizationsSchema 
         }, 
         async (request, reply) => {
             const cacheKey = `user:${request.user._id}:organizations`;
@@ -87,7 +89,8 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.get(
         "/organizations/:id", { 
-            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] 
+            preHandler: [ fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+            schema: organizationSchema.getOrganizationByIdSchema  
         }, 
         async (request, reply) => {
             const cacheKey = `organization:${request.params.id}`;  
@@ -116,7 +119,8 @@ export default async function organizationRoutes(fastify, option) {
 
     fastify.put(
         "/organizations/:id", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] 
+            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+            schema: organizationSchema.updateOrganizationSchema 
         }, 
         async (request, reply) => {
             await redis.del(`organization:${request.params.id}`);
@@ -136,7 +140,8 @@ export default async function organizationRoutes(fastify, option) {
                 checkUserProfile,
                 checkAdminRole,
                 dataAccessLogger
-            ] 
+            ],
+            schema: organizationSchema.verifyOrganizationSchema 
         }, 
         async (request, reply) => {
             const org = await Organization.findOne({ organization_id: request.params.id }, "created_by");
@@ -153,7 +158,8 @@ export default async function organizationRoutes(fastify, option) {
     //     "/organizations/:id", { 
     //         preHandler: [
     //             fastify.authenticate
-    //         ] 
+    //         ],
+    //         schema: organizationSchema.deleteOrganizationSchema 
     //     }, deleteOrganization
     // );
 }
