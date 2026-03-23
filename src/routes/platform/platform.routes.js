@@ -6,13 +6,18 @@ import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 import checkAdminRole, { superAdmin } from "../../middleware/isAdmin.middleware.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js"
+import * as deliverFeeSchema from "../../schemas/platform/deliveryFee.schema.js"
+import * as discountSchema from "../../schemas/platform/discount.schema.js"
+import * as platformFeeSchema from "../../schemas/platform/platformFee.schema.js"
+import * as taxConfigSchema from "../../schemas/platform/tax.schema.js"
 
 export default async function platformConfigRoutes(fastify, option) {
     const redis = option.redis;
     
     // ===================== Platform Fee Routes =====================
     fastify.get("/platform/platform-fee", { 
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] 
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: platformFeeSchema.getPlatformFeeSchema  
     }, async (request, reply) => {
         const cacheKey = `platform:platform-fee`
 
@@ -34,7 +39,8 @@ export default async function platformConfigRoutes(fastify, option) {
     });
 
     fastify.post("/platform/admin/platform-fee/update", { 
-        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger] 
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
+        schema: platformFeeSchema.updatePlatformFeeSchema
     }, async (request, reply) => {
         await redis.del(`platform:platform-fee`)
         return platformFeeController.updatePlatformFee(request, reply);
@@ -42,7 +48,8 @@ export default async function platformConfigRoutes(fastify, option) {
 
     // ===================== Delivery Fee Routes =====================
     fastify.get("/platform/delivery-fee", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: deliverFeeSchema.getDeliveryFeeSchema
     }, async (request, reply) => {
         const cacheKey = `platform:delivery-fee`;
         const cached = await redis.get(cacheKey);
@@ -60,7 +67,8 @@ export default async function platformConfigRoutes(fastify, option) {
     });
 
     fastify.post("/platform/admin/delivery-fee/update", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
+        schema: deliverFeeSchema.updateDeliveryFeeSchema
     }, async (request, reply) => {
         await redis.del(`platform:delivery-fee`);
         return deliveryFeeController.updateDeliveryFee(request, reply);
@@ -68,7 +76,8 @@ export default async function platformConfigRoutes(fastify, option) {
 
     // ===================== Tax Config Routes =====================
     fastify.get("/platform/tax-config", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: taxConfigSchema.taxConfigSchema
     }, async (request, reply) => {
         const cacheKey = `platform:tax-config`;
         const cached = await redis.get(cacheKey);
@@ -86,7 +95,8 @@ export default async function platformConfigRoutes(fastify, option) {
     });
 
     fastify.post("/platform/admin/tax-config/update", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
+        schema: taxConfigSchema.updateTaxConfigSchema 
     }, async (request, reply) => {
         await redis.del(`platform:tax-config`);
         return taxConfigController.updateTaxConfig(request, reply);
@@ -94,7 +104,8 @@ export default async function platformConfigRoutes(fastify, option) {
 
     // ===================== Discount Routes =====================
     fastify.get("/platform/discount/:code", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: discountSchema.getDiscountByCodeSchema
     }, async (request, reply) => {
         const { code } = request.params;
         const cacheKey = `platform:discount:${code}`;
@@ -113,7 +124,8 @@ export default async function platformConfigRoutes(fastify, option) {
     });
 
     fastify.post("/platform/admin/discount/upsert", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
+        schema: discountSchema.upsertDiscountSchema
     }, async (request, reply) => {
         const code = request.body?.code?.trim();
         if (!code) {
@@ -125,7 +137,8 @@ export default async function platformConfigRoutes(fastify, option) {
     });
 
     fastify.post("/platform/admin/discount/:code/deactivate", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
+        schema: discountSchema.deactivateDiscountSchema
     }, async (request, reply) => {
         const { code } = request.params;
         await redis.del(`platform:discount:${code}`);
