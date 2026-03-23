@@ -11,11 +11,11 @@ export const InsuranceProviderSchema = {
         website_url: { type: "string" },
         is_active: { type: "boolean" },
         logo_url: {
-        type: "object",
-        properties: {
-            url: { type: "string" },
-            publicId: { type: "string" }
-        }
+            type: "object",
+            properties: {
+                url: { type: "string" },
+                publicId: { type: "string" }
+            }
         },
         created_at: { type: "string", format: "date-time" },
         updated_at: { type: "string", format: "date-time" }
