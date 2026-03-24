@@ -33,12 +33,36 @@ function filterFields(body, allowedFields) {
 // Create prescription item
 export async function createPrescriptionItem(request, reply) {
     try {
+        const { prescription_id } = request.params.prescription_id;
         const user_role = await UserRole.findOne({ user_id: request.user._id });
         if (!user_role) {
             return reply.code(403).send({ error: "No role assigned to user" });
         }
         if (user_role.role_type !== "doctor") {
             return reply.code(403).send({ error: "Only doctors can make prescription items" });
+        }
+
+        const prescription = await Prescription.findById(prescription_id)
+
+        if (!prescription) {
+            return reply.code(404).send({ error: "parent prescrition not found" })
+        }
+
+        const org_owner = await Organization.findOne({ 
+          _id: prescription.organization_id,
+          created_by: userId 
+        })
+    
+        const org_member = await OrganizationMember.findOne({ 
+          organization_id: prescription.organization_id,
+          user_id: userId,
+          status: "active",
+        })
+    
+        if (!org_owner) {
+            if (!org_member || !org_member.permissions.includes("create_prescription_items")) {
+                return reply.code(403).send({ error: "You are not authorized to create prescription items." });
+            }
         }
 
         const safeData = filterFields(request.body, doctorAllowedFields);
@@ -80,8 +104,8 @@ export async function updatePrescriptionItem(request, reply) {
 
         // find existing organization
         const org_owner = await Organization.findOne({ 
-          organization_id: prescription.organization_id,
-          created_by: userId 
+            organization_id: prescription.organization_id,
+            created_by: userId 
         })
     
         const org_member = await OrganizationMember.findOne({ 
@@ -91,14 +115,14 @@ export async function updatePrescriptionItem(request, reply) {
         })
     
         if (!org_owner) {
-          if (!org_member || !org_member.permissions.includes("update_organization_prescriptions")) {
-            return reply.code(403).send({ error: "You are not authorized to update organization's prescription details." });
+          if (!org_member || !org_member.permissions.includes("update_prescription_items")) {
+            return reply.code(403).send({ error: "You are not authorized to update prescription items." });
           }
         }
 
-        if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-            return reply.code(403).send({ error: "You do not have permission to update this item" });
-        }
+        // if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
+        //     return reply.code(403).send({ error: "You do not have permission to update this item" });
+        // }
 
         const safeUpdates = filterFields(request.body, doctorAllowedFields);
         Object.assign(item, safeUpdates);
@@ -116,36 +140,38 @@ export async function getPrescriptionItems(request, reply) {
   try {
     const user_role = await UserRole.findOne({ user_id: request.user._id });
     if (!user_role) {
-      return reply.code(403).send({ error: "No role assigned to user" });
+        return reply.code(403).send({ error: "No role assigned to user" });
     }
 
     const prescription = await Prescription.findById(request.params.prescription_id);
     if (!prescription) {
-      return reply.code(404).send({ error: "Prescription not found" });
+        return reply.code(404).send({ error: "Prescription not found" });
     }
 
     // Authorization checks
     if (user_role.role_type === "patient") {
-      if (prescription.patient_id.toString() !== request.user._id.toString()) {
-        return reply.code(403).send({ error: "You do not have permission to view these items" });
-      }
+        if (prescription.patient_id.toString() !== request.user._id.toString()) {
+            return reply.code(403).send({ error: "You do not have permission to view these items" });
+        }
     } else if (user_role.role_type === "doctor") {
-      if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-        return reply.code(403).send({ error: "You do not have permission to view these items" });
-      }
+        if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
+            return reply.code(403).send({ error: "You do not have permission to view these items" });
+        }
     } else if (user_role.role_type === "pharmacist") {
-      const membership = await OrganizationMember.findOne({
-        user_id: request.user._id,
-        organization_id: prescription.pharmacy_id,
-        role_in_organization: "pharmacist",
-        status: "active",
-        permissions: { $in: ["view_prescription_items"] } 
-      });
-      if (!membership) {
-        return reply.code(403).send({ error: "You are not authorized to view these items" });
-      }
+        const membership = await OrganizationMember.findOne({
+            user_id: request.user._id,
+            organization_id: prescription.pharmacy_id,
+            role_in_organization: "pharmacist",
+            status: "active",
+            permissions: { $in: ["view_prescription_items"] } 
+        });
+
+
+        if (!membership) {
+            return reply.code(403).send({ error: "You are not authorized to view these items" });
+        }
     } else {
-      return reply.code(403).send({ error: "Unauthorized role" });
+        return reply.code(403).send({ error: "Unauthorized role" });
     }
 
     const items = await PrescriptionItem.find({ prescription_id: request.params.prescription_id });
@@ -189,10 +215,10 @@ export async function getPrescriptionItemById(request, reply) {
                 organization_id: prescription.pharmacy_id,
                 role_in_organization: "pharmacist",
                 status: "active",
-                permissions: { $in: ["view_prescription_item"] } 
+                permissions: { $in: ["view_prescription_items"] } 
             });
 
-            
+
             if (!membership) {
                 return reply.code(403).send({ error: "You are not authorized to view this item" });
             }
@@ -210,7 +236,8 @@ export async function getPrescriptionItemById(request, reply) {
 // Delete item (ownership: prescriber of parent prescription)
 export async function deletePrescriptionItem(request, reply) {
     try {
-        const user_role = await UserRole.findOne({user_id: request.user._id})
+        const userId = request.user._id;
+        const user_role = await UserRole.findOne({user_id: userId})
         
         if (!user_role) {
             return reply.code(403).send({ error: "No role assigned to user" });
@@ -231,8 +258,21 @@ export async function deletePrescriptionItem(request, reply) {
         const prescription = await Prescription.findById(item.prescription_id);
         if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });
 
-        if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-            return reply.code(403).send({ error: "You do not have permission to delete this item" });
+        const org_owner = await Organization.findOne({ 
+          _id: prescription.organization_id,
+          created_by: userId 
+        })
+    
+        const org_member = await OrganizationMember.findOne({ 
+          organization_id: prescription.organization_id,
+          user_id: userId,
+          status: "active",
+        })
+    
+        if (!org_owner) {
+            if (!org_member || !org_member.permissions.includes("delete_prescription_items")) {
+                return reply.code(403).send({ error: "You are not authorized to delete prescription items." });
+            }
         }
 
         await item.deleteOne();

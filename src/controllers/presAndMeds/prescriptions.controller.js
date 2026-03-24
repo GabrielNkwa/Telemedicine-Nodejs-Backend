@@ -28,12 +28,32 @@ function filterFields(body, allowedFields) {
 // Create prescription
 export async function createPrescription(request, reply) {
   try {
-    const user_role = await UserRole.findOne({ user_id: request.user._id });
+    const { organization_id } = request.body;
+    const userId = request.user.id;
+
+    const user_role = await UserRole.findOne({ user_id: userId });
     if (!user_role) {
       return reply.code(403).send({ error: "No role assigned to user" });
     }
     if (user_role.role_type !== "doctor") {
       return reply.code(403).send({ error: "Only doctors can make prescriptions" });
+    }
+
+    const org_owner = await Organization.findOne({ 
+      _id: organization_id,
+      created_by: userId 
+    })
+
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: organization_id,
+      user_id: userId,
+      status: "active",
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("create_prescriptions")) {
+            return reply.code(403).send({ error: "You are not authorized to create prescriptions." });
+        }
     }
 
     const safeData = filterFields(request.body, doctorAllowedFields);
@@ -66,10 +86,24 @@ export async function updatePrescription(request, reply) {
     }
 
     const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+
     if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
 
-    if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-      return reply.code(403).send({ error: "You do not have permission to update this prescription" });
+    const org_owner = await Organization.findOne({ 
+      _id: prescription.organization_id,
+      created_by: userId 
+    })
+
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: prescription.organization_id,
+      user_id: userId,
+      status: "active",
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("update_prescriptions")) {
+            return reply.code(403).send({ error: "You are not authorized to update prescriptions." });
+        }
     }
 
     const safeUpdates = filterFields(request.body, doctorAllowedFields);
@@ -207,8 +241,21 @@ export async function deletePrescription(request, reply) {
     const prescription = await Prescription.findOne({ prescription_id: request.params.id });
     if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
 
-    if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-      return reply.code(403).send({ error: "You do not have permission to delete this prescription" });
+    const org_owner = await Organization.findOne({ 
+      _id: prescription.organization_id,
+      created_by: userId 
+    })
+
+    const org_member = await OrganizationMember.findOne({ 
+      organization_id: prescription.organization_id,
+      user_id: userId,
+      status: "active",
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("delete_prescriptions")) {
+            return reply.code(403).send({ error: "You are not authorized to delete prescriptions." });
+        }
     }
 
     await prescription.deleteOne();
