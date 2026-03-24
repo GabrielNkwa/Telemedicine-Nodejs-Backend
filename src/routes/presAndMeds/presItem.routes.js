@@ -6,7 +6,7 @@ import {
   deletePrescriptionItem,
   dispensePrescriptionItem
 } from "../../controllers/presAndMeds/presItem.controller.js";
-
+import * as presItemSchema from "../../schemas/presAndMeds/presItem.schema.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
@@ -15,7 +15,8 @@ export default async function prescriptionItemRoutes(fastify, option) {
     const redis = option.redis;
 
     fastify.post("/prescriptions/:prescription_id/items/create", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: presItemSchema.createPrescriptionItemSchema
     }, async (request, reply) => {
         const result = await createPrescriptionItem(request, reply);
         if (reply.statusCode === 201) {
@@ -26,7 +27,8 @@ export default async function prescriptionItemRoutes(fastify, option) {
     });
 
     fastify.get("/prescriptions/:prescription_id/items", {
-        preHandler: [fastify.authenticate, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: presItemSchema.getPrescriptionItemsSchema
     }, async (request, reply) => {
         const cacheKey = `prescription:${request.params.prescription_id}:items`;
 
@@ -48,7 +50,8 @@ export default async function prescriptionItemRoutes(fastify, option) {
     });
 
     fastify.get("/prescriptions/items/:id", {
-        preHandler: [fastify.authenticate, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: presItemSchema.getPrescriptionItemByIdSchema
     }, async (request, reply) => {
         const cacheKey = `prescriptionItem:${request.params.id}`;
 
@@ -69,7 +72,8 @@ export default async function prescriptionItemRoutes(fastify, option) {
     });
 
     fastify.put("/prescriptions/items/:id/update/:prescription_id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: presItemSchema.updatePrescriptionItemSchema
     }, async (request, reply) => {
         const result = await updatePrescriptionItem(request, reply);
         if (reply.statusCode === 200) {
@@ -80,7 +84,8 @@ export default async function prescriptionItemRoutes(fastify, option) {
     });
 
     fastify.delete("/prescriptions/items/:id/delete/:prescription_id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: presItemSchema.deletePrescriptionItemSchema
     }, async (request, reply) => {
         const result = await deletePrescriptionItem(request, reply);
         if (reply.statusCode === 204) {
@@ -92,7 +97,8 @@ export default async function prescriptionItemRoutes(fastify, option) {
 
     // Pharmacist dispensing route
     fastify.put("/prescriptions/items/:id/dispense/:prescription_id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: presItemSchema.dispensePrescriptionItemSchema
     }, async (request, reply) => {
         const result = await dispensePrescriptionItem(request, reply);
         if (reply.statusCode === 200) {

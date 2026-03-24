@@ -1,6 +1,7 @@
 import PrescriptionItem from "../../models/presAndMeds/presItem.model.js"
 import Prescription from "../../models/presAndMeds/prescriptions.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
+import Organization from "../../models/organizations/organization.model.js"
 import UserRole from "../../models/users/userRole.model.js";
 
 // Define which fields doctors are allowed to set
@@ -61,7 +62,8 @@ export async function createPrescriptionItem(request, reply) {
 // Update item (ownership: prescriber of parent prescription)
 export async function updatePrescriptionItem(request, reply) {
     try {
-        const user_role = await UserRole.findOne({ user_id: request.user._id });
+        const userId = request.user._id;
+        const user_role = await UserRole.findOne({ user_id: userId });
         if (!user_role) {
             return reply.code(403).send({ error: "No role assigned to user" });
         }
@@ -73,7 +75,26 @@ export async function updatePrescriptionItem(request, reply) {
         if (!item) return reply.code(404).send({ error: "Prescription item not found" });
 
         const prescription = await Prescription.findById(item.prescription_id);
+
         if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });
+
+        // find existing organization
+        const org_owner = await Organization.findOne({ 
+          organization_id: prescription.organization_id,
+          created_by: userId 
+        })
+    
+        const org_member = await OrganizationMember.findOne({ 
+          organization_id: prescription.organization_id,
+          user_id: userId,
+          status: "active",
+        })
+    
+        if (!org_owner) {
+          if (!org_member || !org_member.permissions.includes("update_organization_prescriptions")) {
+            return reply.code(403).send({ error: "You are not authorized to update organization's prescription details." });
+          }
+        }
 
         if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
             return reply.code(403).send({ error: "You do not have permission to update this item" });
@@ -89,7 +110,6 @@ export async function updatePrescriptionItem(request, reply) {
         return reply.code(500).send({ error: "Internal server error" });
     }
 }
-
 
 // Get all items for a prescription
 export async function getPrescriptionItems(request, reply) {
@@ -118,7 +138,8 @@ export async function getPrescriptionItems(request, reply) {
         user_id: request.user._id,
         organization_id: prescription.pharmacy_id,
         role_in_organization: "pharmacist",
-        status: "active"
+        status: "active",
+        permissions: { $in: ["view_prescription_items"] } 
       });
       if (!membership) {
         return reply.code(403).send({ error: "You are not authorized to view these items" });
@@ -167,8 +188,11 @@ export async function getPrescriptionItemById(request, reply) {
                 user_id: request.user._id,
                 organization_id: prescription.pharmacy_id,
                 role_in_organization: "pharmacist",
-                status: "active"
+                status: "active",
+                permissions: { $in: ["view_prescription_item"] } 
             });
+
+            
             if (!membership) {
                 return reply.code(403).send({ error: "You are not authorized to view this item" });
             }

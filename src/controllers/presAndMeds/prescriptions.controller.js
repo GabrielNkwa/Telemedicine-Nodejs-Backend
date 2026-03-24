@@ -1,6 +1,7 @@
 import Prescription from "../../models/presAndMeds/prescriptions.model.js";
 import UserRole from "../../models/users/userRole.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
+import Organization from "../../models/organizations/organization.model.js"
 
 // Define which fields doctors are allowed to set
 const doctorAllowedFields = [
@@ -114,8 +115,11 @@ export async function getPrescriptions(request, reply) {
       const memberships = await OrganizationMember.find({
         user_id: request.user._id,
         role_in_organization: "pharmacist",
-        status: "active"
+        status: "active",
+        permissions: { $in: ["view_prescriptions"] } // ensure permission exists
       });
+
+
       const orgIds = memberships.map(m => m.organization_id);
       const prescriptions = await Prescription.find({
         patient_id: request.params.patient_id,
@@ -167,7 +171,8 @@ export async function getPrescriptionById(request, reply) {
         user_id: request.user._id,
         organization_id: prescription.pharmacy_id,
         role_in_organization: "pharmacist",
-        status: "active"
+        status: "active",
+        permissions: { $in: ["view_prescriptions"] } // ensure permission exists
       });
       if (!membership) {
         return reply.code(403).send({ error: "You are not authorized to view this prescription" });
@@ -242,15 +247,22 @@ export async function verifyPrescription(request, reply) {
     }
 
     // Verify pharmacist membership in that pharmacy
-    const membership = await OrganizationMember.findOne({
+    const org_owner = await Organization.findOne({ 
       user_id: request.user._id,
       organization_id: prescription.pharmacy_id,
-      role_in_organization: "pharmacist",
-      status: "active"
-    });
+    })
 
-    if (!membership) {
-      return reply.code(403).send({ error: "You are not authorized to verify this prescription" });
+    const org_member = await OrganizationMember.findOne({ 
+      user_id: request.user._id,
+      organization_id: prescription.pharmacy_id,
+      status: "active",
+      role_in_organization: "pharmacist"
+    })
+
+    if (!org_owner) {
+        if (!org_member || !org_member.permissions.includes("verify_prescriptions")) {
+            return reply.code(403).send({ error: "You are not authorized to view org depertments" });
+        }
     }
 
     // Update verification fields

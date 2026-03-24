@@ -6,7 +6,7 @@ import {
     deletePrescription,
     verifyPrescription
 } from "../../controllers/presAndMeds/prescriptions.controller.js";
-
+import * as prescriptionsSchema from "../../schemas/presAndMeds/prescriptions.schema.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
@@ -15,14 +15,16 @@ export default async function prescriptionRoutes(fastify, option) {
     const redis = option.redis;
 
     fastify.post("/patients/:patient_id/prescriptions/create", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: prescriptionsSchema.createPrescriptionSchema 
     }, async (request, reply) => {
         await redis.del(`patient:${request.params.patient_id}:prescriptions`);
         return createPrescription(request, reply);
     });
 
     fastify.get("/patients/:patient_id/prescriptions", {
-        preHandler: [fastify.authenticate, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: prescriptionsSchema.getPrescriptionsSchema 
     }, async (request, reply) => {
         const cacheKey = `patient:${request.params.patient_id}:prescriptions`;
 
@@ -44,7 +46,8 @@ export default async function prescriptionRoutes(fastify, option) {
     });
 
     fastify.get("/prescriptions/:id", {
-        preHandler: [fastify.authenticate, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: prescriptionsSchema.getPrescriptionByIdSchema 
     }, async (request, reply) => {
         const cacheKey = `prescription:${request.params.id}`;
 
@@ -65,7 +68,8 @@ export default async function prescriptionRoutes(fastify, option) {
     });
 
     fastify.put("/prescriptions/:patient_id/update/:id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: prescriptionsSchema.updatePrescriptionSchema 
     }, async (request, reply) => {
         const result = await updatePrescription(request, reply);
         if (reply.statusCode === 200) {
@@ -76,7 +80,8 @@ export default async function prescriptionRoutes(fastify, option) {
     });
 
     fastify.delete("/prescriptions/:patient_id/delete/:id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: prescriptionsSchema.deletePrescriptionSchema 
     }, async (request, reply) => {
         const result = await deletePrescription(request, reply);
         if (reply.statusCode === 204) {
@@ -88,7 +93,8 @@ export default async function prescriptionRoutes(fastify, option) {
 
     // Pharmacist verification route
     fastify.put("/prescriptions/:id/verify/:patient_id", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: prescriptionsSchema.verifyPrescriptionSchema 
     }, async (request, reply) => {
         const result = await verifyPrescription(request, reply);
 

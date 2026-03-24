@@ -5,7 +5,7 @@ import {
   updateMedication,
   deleteMedication
 } from "../../controllers/presAndMeds/medications.controller.js";
-
+import * as medicationsSchema from "../../schemas/presAndMeds/medications.schema.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import { checkActiveRole } from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js";
@@ -27,7 +27,8 @@ export default async function medicationRoutes(fastify, option) {
   const redis = option.redis;
 
   fastify.post("/medications/create", {
-    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
+    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger],
+    schema: medicationsSchema.createMedicationSchema
   }, async (request, reply) => {
     await parseImageUpload(request)
     const result = await createMedication(request, reply);
@@ -39,7 +40,8 @@ export default async function medicationRoutes(fastify, option) {
   });
 
   fastify.get("/medications/all", {
-    preHandler: [fastify.authenticate, dataAccessLogger]
+    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+    schema: medicationsSchema.getMedicationsSchema
   }, async (request, reply) => {
     const queryKeys = Object.keys(request.query || {});
     const isSearch = queryKeys.includes("search");
@@ -73,9 +75,9 @@ export default async function medicationRoutes(fastify, option) {
     return medications;
   });
 
-
   fastify.get("/medications/:id", {
-    preHandler: [fastify.authenticate, dataAccessLogger]
+    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+    schema: medicationsSchema.getMedicationByIdSchema
   }, async (request, reply) => {
     const cacheKey = `medication:${request.params.id}`;
 
@@ -96,7 +98,8 @@ export default async function medicationRoutes(fastify, option) {
   });
 
   fastify.put("/medications/:id/update", {
-    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
+    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger],
+    schema: medicationsSchema.updateMedicationSchema
   }, async (request, reply) => {
     await parseImageUpload(request);
     const result = await updateMedication(request, reply);
@@ -108,7 +111,8 @@ export default async function medicationRoutes(fastify, option) {
   });
 
   fastify.delete("/medications/:id/delete", {
-    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger]
+    preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkIfUserHasOrganization, dataAccessLogger],
+    schema: medicationsSchema.deleteMedicationSchema
   }, async (request, reply) => {
     const result = await deleteMedication(request, reply);
     if (reply.statusCode === 204) {
