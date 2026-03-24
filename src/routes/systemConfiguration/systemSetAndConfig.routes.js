@@ -15,12 +15,16 @@ import SystemSetting from "../../models/systemConfiguration/sysSettings.model.js
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import { superAdmin } from "../../middleware/isAdmin.middleware.js";
 
+import * as featureFlagSchema from "../../schemas/systemConfiguration/featureFlag.schema.js"
+import * as systemSettingSchema from "../../schemas/systemConfiguration/systemSetting.schema.js"
+
 export default async function sysSetAndConfigRoutes(fastify, options) {
     const redis = options.redis;
 
     // Feature Flags
     fastify.post("/config/flags/create", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ]
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        schema: featureFlagSchema.createFeatureFlagSchema
     }, async (request, reply) => {
         const result = await createFeatureFlag(request, reply);
         if (reply.statusCode === 201) {
@@ -30,7 +34,8 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
     });
 
     fastify.put("/config/flags/:id/update", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ]
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        schema: featureFlagSchema.updateFeatureFlagSchema
     }, async (request, reply) => {
         const result = await updateFeatureFlag(request, reply);
         if (reply.statusCode === 200) {
@@ -42,7 +47,8 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
 
     // System Settings
     fastify.post("/config/settings/create", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ]
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        schema: systemSettingSchema.createSystemSettingSchema
     }, async (request, reply) => {
         const result = await createSystemSetting(request, reply);
         if (reply.statusCode === 201) {
@@ -52,7 +58,8 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
     });
 
     fastify.put("/config/settings/:id/update", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ]
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        schema: systemSettingSchema.updateSystemSettingSchema
     }, async (request, reply) => {
         const result = await updateSystemSetting(request, reply);
         if (reply.statusCode === 200) {
@@ -64,7 +71,8 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
 
     // Get Feature Flags (cached)
     fastify.get("/config/flags", {
-        preHandler: [ fastify.authenticate ]
+        preHandler: [ fastify.authenticate ],
+        schema: featureFlagSchema.getFeatureFlagsSchema
     }, async (request, reply) => {
         const cacheKey = "config:flags:all";
         const cachedFlags = await redis.get(cacheKey);
@@ -83,7 +91,8 @@ export default async function sysSetAndConfigRoutes(fastify, options) {
 
     // Get System Settings (cached)
     fastify.get("/config/settings", {
-        preHandler: [ fastify.authenticate ]
+        preHandler: [ fastify.authenticate ],
+        schema: systemSettingSchema.getSystemSettingsSchema
     }, async (request, reply) => {
         const cacheKey = "config:settings:all";
         const cachedSettings = await redis.get(cacheKey);
