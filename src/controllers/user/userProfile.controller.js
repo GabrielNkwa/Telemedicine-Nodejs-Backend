@@ -324,7 +324,6 @@ export const getUsersProfile = async (request, reply) => {
   }
 };
 
-
 export const getProfile = async (request, reply) => {
   try {
     const { user_id } = request.params;

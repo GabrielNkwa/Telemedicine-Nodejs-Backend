@@ -1,11 +1,17 @@
 import parseImageUpload from "../../middleware/imageUpload.middleware.js"
+
 import * as authController from "../../controllers/user/user.controller.js";
 import * as userProfileController from "../../controllers/user/userProfile.controller.js";
 import * as userRoleController from "../../controllers/user/userRole.controller.js";
+
 import checkUserProfile from "../../middleware/userProfile.middleware.js";
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 import { orgAdmin, superAdmin, isOrgAdminOrSuperAdmin } from "../../middleware/isAdmin.middleware.js";
+
+import * as userSchema from "../../schemas/users/user.schema.js"
+import * as userProfileSchema from "../../schemas/users/userProfile.schema.js"
+import * as userRoleSchema from "../../schemas/users/userRole.schema.js"
 
 export default async function userRoutes(fastify, option) {
 
@@ -40,76 +46,91 @@ export default async function userRoutes(fastify, option) {
   });
 
   // Auth Routes
-  fastify.post("/auth/register", authController.register);
-  fastify.post("/auth/login", authController.login);
+  fastify.post("/auth/register", {
+    schema: userSchema.registerSchema
+  }, authController.register);
+
+  fastify.post("/auth/login", {
+    schema: userSchema.loginSchema
+  }, authController.login);
+  
   fastify.post("/auth/logout", { 
-    preHandler: fastify.authenticate 
+    preHandler: fastify.authenticate,
+    schema: userSchema.logoutSchema
   }, authController.logoutUser);
 
   fastify.post("/auth/change-password", { 
     preHandler: [
       fastify.authenticate, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userSchema.changePasswordSchema 
   }, authController.changePassword);
 
   fastify.post("/auth/forgot-password", {
     preHandler: [
       dataAccessLogger
-    ]
+    ],
+    schema: userSchema.forgotPasswordSchema
   }, authController.forgotPassword); 
 
   fastify.post("/auth/reset-password", {
     preHandler: [
       dataAccessLogger
-    ]
+    ],
+    schema: userSchema.resetPasswordSchema
   }, authController.resetPassword);
   
   // User Account Status Management 
-  fastify.put("/user/:user_id/suspend-account", { 
+  fastify.put("/user/account/:user_id/suspend", { 
     preHandler: [
       fastify.authenticate, 
       checkUserProfile, 
       checkAdminRole, 
       isOrgAdminOrSuperAdmin, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userSchema.suspendAccountSchema 
   }, authController.suspendAccount)
 
-  fastify.put("/user/deactivate-account-request", {
+  fastify.put("/user/account/deactivate/request", {
     preHandler: [
       fastify.authenticate, 
       dataAccessLogger
-    ] 
+    ] ,
+    schema: userSchema.accountDeactivationRequestSchema
   }, authController.accountDeactivationRequest)
 
-  fastify.put("/user/deactivate-account", { 
+  fastify.put("/user/account/deactivate", { 
     preHandler: [
       fastify.authenticate, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userSchema.deactivateAccountSchema 
   }, authController.deactivateAccount)
 
-  fastify.put("/user/reactivate-account", {
-    preHandler: dataAccessLogger
+  fastify.put("/user/account/reactivate", {
+    preHandler: dataAccessLogger,
+    schema: userSchema.reactivateAccountSchema
   }, authController.reactivateAccount)
 
   // User Role Routes
-  fastify.post("/create-role", { 
-    preHandler: 
-    [
-      fastify.authenticate, 
-      checkUserProfile, 
-      dataAccessLogger
-    ] 
-  }, userRoleController.assignRole);
-
-  fastify.put("/update-role/:role_id", {
+  fastify.post("/roles/create", { 
     preHandler: [
       fastify.authenticate, 
       checkUserProfile, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userRoleSchema.assignRoleSchema 
+  }, userRoleController.assignRole);
+
+  fastify.put("/roles/:role_id/update", {
+    preHandler: [
+      fastify.authenticate, 
+      checkUserProfile, 
+      dataAccessLogger
+    ],
+    schema: userRoleSchema.updateRoleSchema 
   }, async (request, reply) => {
     const result = await userRoleController.updateRole(request, reply);
     // Invalidate cache
@@ -117,12 +138,13 @@ export default async function userRoutes(fastify, option) {
     return result;
   });
 
-  fastify.get("/get-user-role", { 
+  fastify.get("/roles/get/user", { 
     preHandler: [
       fastify.authenticate, 
       checkUserProfile, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userRoleSchema.getUserRolesSchema 
   }, async (request, reply) => { 
     const cacheKey = `userRoles:${request.user._id}`; 
     // Try cache first 
@@ -148,7 +170,8 @@ export default async function userRoutes(fastify, option) {
       checkAdminRole, 
       isOrgAdminOrSuperAdmin,
       dataAccessLogger
-    ] 
+    ],
+    schema: userRoleSchema.approveRoleSchema 
   }, async (request, reply) => {
     const result = await userRoleController.approveRole(request, reply);
     // Invalidate cache
@@ -165,7 +188,8 @@ export default async function userRoutes(fastify, option) {
       checkAdminRole, 
       isOrgAdminOrSuperAdmin,
       dataAccessLogger
-    ] 
+    ],
+    schema: userRoleSchema.suspendRoleSchema 
   }, async (request, reply) => {
     const result = await userRoleController.suspendRole(request, reply);
     //invalidate cache
@@ -176,11 +200,12 @@ export default async function userRoutes(fastify, option) {
   })
 
   // User Profile Routes
-  fastify.get("/get-profile/all", { 
+  fastify.get("/profiles/all/get", { 
     preHandler: [
       fastify.authenticate, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userProfileSchema.getUsersProfileSchema 
   }, async (request, reply) => {
    
     const queryKeys = Object.keys(request.query || {});
@@ -214,11 +239,12 @@ export default async function userRoutes(fastify, option) {
     return profiles;
   })
 
-  fastify.get("/get-profile/:user_id", { 
+  fastify.get("/profiles/:user_id/get", { 
     preHandler: [
       fastify.authenticate, 
       dataAccessLogger
-    ] 
+    ],
+    schema: userProfileSchema.getProfileSchema 
   }, async (request, reply) => {
     const cacheKey = `userProfile:${request.params.user_id}`;
     // Try cache first
@@ -237,11 +263,13 @@ export default async function userRoutes(fastify, option) {
     return profile;
   });
 
-  fastify.put("/create-profile", 
+  fastify.put("/profiles/create", 
     {
       preHandler: [
         fastify.authenticate,
-        dataAccessLogger] 
+        dataAccessLogger
+      ],
+      schema: userProfileSchema.createProfileSchema  
     }, async (request, reply) => {
       await parseImageUpload(request)
       await redis.del(`userProfile:all`)
@@ -258,12 +286,13 @@ export default async function userRoutes(fastify, option) {
     }
   );
 
-  fastify.put("/update-profile", { 
+  fastify.put("/profiles/update", { 
     preHandler: [
       fastify.authenticate, 
       checkUserProfile,
       dataAccessLogger
-    ] 
+    ],
+    schema: userProfileSchema.updateProfileSchema 
   }, async (request, reply) => {
     await parseImageUpload(request);
     const result = await userProfileController.updateProfile(request, reply);
