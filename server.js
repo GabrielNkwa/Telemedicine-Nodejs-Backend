@@ -22,7 +22,7 @@ import AuditLog from './src/models/auditAndCompliance/auditLogs.model.js';
 
 // Authentication Routes
 import authRoutes from './src/routes/users/user.route.js';
-import googleAuthRoutes from './src/routes/users/google.routes.js';
+import googleAuthRoutes from './src/routes/google/google.routes.js';
 import emailRoutes from './src/routes/email/email.routes.js';
 import smsRoutes from './src/routes/sms/sms.routes.js';
 
@@ -32,13 +32,13 @@ import organizationDepartmentRoutes from './src/routes/organizations/orgDeparten
 import organizationMemberRoutes from './src/routes/organizations/orgMembers.routes.js';
 
 // User's Profile Routes
-import doctorProfileRoutes from './src/routes/users/doctorProfile.routes.js';
-import counselorProfileRoutes from './src/routes/users/counselorProfile.routes.js';
-import nurseProfileRoutes from "./src/routes/users/nurseProfile.routes.js"
-import patientProfileRoutes from "./src/routes/users/patientProfile.routes.js"
-import pharmacistProfileRoutes from "./src/routes/users/pharmacistProfile.routes.js"
-import socialWorkerProfileRoutes from "./src/routes/users/socialWorkerProfile.routes.js"
-import adminProfileRoutes from "./src/routes/users/adminProfile.routes.js"
+import doctorProfileRoutes from './src/routes/userProfiles/doctorProfile.routes.js';
+import counselorProfileRoutes from './src/routes/userProfiles/counselorProfile.routes.js';
+import nurseProfileRoutes from "./src/routes/userProfiles/nurseProfile.routes.js"
+import patientProfileRoutes from "./src/routes/userProfiles/patientProfile.routes.js"
+import pharmacistProfileRoutes from "./src/routes/userProfiles/pharmacistProfile.routes.js"
+import socialWorkerProfileRoutes from "./src/routes/userProfiles/socialWorkerProfile.routes.js"
+import adminProfileRoutes from "./src/routes/userProfiles/adminProfile.routes.js"
 
 // Appointment Routes
 import appointmentRoutes from './src/routes/appointments/appointments.routes.js';
