@@ -1,5 +1,5 @@
 import NurseProfile from "../../models/userProfiles/nurseProfile.model.js";
-import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 // Create nurse profile
 export async function createNurseProfile(request, reply) {
@@ -42,31 +42,59 @@ export async function createNurseProfile(request, reply) {
 // Get nurses profiles 
 export async function getNursesProfile(request, reply) {
     try {
+        const { page = 1, limit = 10 } = request.query || {};
+        const parsedPage = Number.parseInt(page, 10);
+        const parsedLimit = Number.parseInt(limit, 10);
+        const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const limitPerPage = Number.isFinite(parsedLimit)
+            ? Math.min(Math.max(parsedLimit, 1), 100)
+            : 10;
+        const skip = (currentPage - 1) * limitPerPage;
+
+        // Count total
+        const totalProfiles = await NurseProfile.countDocuments({ credentials_verified: true });
+        
         const profiles = await NurseProfile.find({ credentials_verified: true })
+            .skip(skip)
+            .limit(limitPerPage)
+            .sort({ created_at: -1 });
 
         if (!profiles || profiles.length === 0) {
-            return reply.code(404).send({ error: "Nurses profile not found" });
+            return reply.code(404).send({ error: "Nurse profiles not found" });
         }
 
-        return profiles;
+        const totalPages = Math.ceil(totalProfiles / limitPerPage);
+
+        const data = {
+            data: profiles,
+            pagination: {
+                page: currentPage,
+                limit: limitPerPage,
+                total: totalProfiles,
+                totalPages,
+                nextPage: currentPage < totalPages ? currentPage + 1 : null,
+                prevPage: currentPage > 1 ? currentPage - 1 : null
+            }
+        }
+
+        return reply.send(data);
     } catch (error) {
-        request.log.error(error);
-        return reply.code(500).send({ error: "Internal server error" });
+            request.log.error(error);
+            return reply.code(500).send({ error: "Internal server error" });
     }
 }
-
 
 // Get nurse profile by user_id
 export async function getNurseProfile(request, reply) {
     try {
-        const { userId } = request.params;
+        const userId = request.params.user_id;
         const profile = await NurseProfile.findOne({ user_id: userId, credentials_verified: true }).populate("works_under_doctor_id");
 
         if (!profile) {
             return reply.code(404).send({ error: "Nurse profile not found" });
         }
 
-        return profile;
+        return reply.send(profile);
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -115,15 +143,9 @@ export async function updateNurseProfile(request, reply) {
 export async function verifyNurseProfile(request, reply) {
     try {
         const userId = request.user._id;
-        const admin = await AdminProfile.findOne({ user_id: userId });
-        
-        if (!admin) {
-            return reply.code(403).send({ error: "Admin profile required" });
-        }
 
-        if (!admin.permissions.includes("verify_users_profile")) {
-            return reply.code(403).send({ error: "You are not authorized to verify users profile." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin", "org_admin"], "verify_users_profile");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
         const { user_id } = request.params;
         const verified_by = userId;

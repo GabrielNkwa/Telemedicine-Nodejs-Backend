@@ -20,6 +20,7 @@ export const googleAuthSchema = {
     tags: ["Google Authentication"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["id_token"],
         properties: {
         id_token: { type: "string" }
@@ -31,7 +32,8 @@ export const googleAuthSchema = {
         properties: {
             success: { type: "boolean" },
             message: { type: "string" },
-            user: GoogleAuthUserSchema
+            user: GoogleAuthUserSchema,
+            token: { type: "string" } // included for mobile clients
         }
         },
         201: {
@@ -39,7 +41,8 @@ export const googleAuthSchema = {
         properties: {
             success: { type: "boolean" },
             message: { type: "string" },
-            user: GoogleAuthUserSchema
+            user: GoogleAuthUserSchema,
+            token: { type: "string" } // included for mobile clients
         }
         },
         400: {

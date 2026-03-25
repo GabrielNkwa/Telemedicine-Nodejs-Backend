@@ -45,13 +45,21 @@ export const createInsuranceSchema = {
     description: "Create a new patient insurance record (Patients only)",
     tags: ["Patient Insurance"],
     body: {
-        type: "object",
-        required: ["insurance_provider_id", "policy_holder_name", "policy_holder_relationship"],
-        properties: {
-        insurance_provider_id: { type: "string" },
-        policy_holder_name: { type: "string" },
-        policy_holder_relationship: PatientInsuranceSchema.properties.policy_holder_relationship,
-        policy_start_date: { type: "string", format: "date-time" }
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["insurance_provider_id", "policy_holder_name", "policy_holder_relationship"],
+            properties: {
+                insurance_provider_id: { type: "string" },
+                policy_holder_name: { type: "string" },
+                policy_holder_relationship: PatientInsuranceSchema.properties.policy_holder_relationship,
+                policy_start_date: { type: "string", format: "date-time" },
+                policy_document: { type: "string", format: "binary" } // optional file upload
+            }
+            }
+        }
         }
     },
     response: {
@@ -71,21 +79,29 @@ export const updateInsuranceSchema = {
         properties: { id: { type: "string" } }
     },
     body: {
-        type: "object",
-        properties: {
-        policy_holder_name: { type: "string" },
-        policy_holder_relationship: PatientInsuranceSchema.properties.policy_holder_relationship,
-        policy_start_date: { type: "string", format: "date-time" },
-        policy_end_date: { type: "string", format: "date-time" },
-        is_primary: { type: "boolean" },
-        copay_amount: { type: "number" },
-        deductible_amount: { type: "number" },
-        deductible_met_amount: { type: "number" },
-        out_of_pocket_max: { type: "number" },
-        out_of_pocket_spent: { type: "number" },
-        coverage_details: { type: "string" },
-        is_verified: { type: "boolean" },
-        verified_at: { type: "string", format: "date-time" }
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+                policy_holder_name: { type: "string" },
+                policy_holder_relationship: PatientInsuranceSchema.properties.policy_holder_relationship,
+                policy_start_date: { type: "string", format: "date-time" },
+                policy_end_date: { type: "string", format: "date-time" },
+                is_primary: { type: "boolean" },
+                copay_amount: { type: "number" },
+                deductible_amount: { type: "number" },
+                deductible_met_amount: { type: "number" },
+                out_of_pocket_max: { type: "number" },
+                out_of_pocket_spent: { type: "number" },
+                coverage_details: { type: "string" },
+                is_verified: { type: "boolean" },
+                verified_at: { type: "string", format: "date-time" },
+                policy_document: { type: "string", format: "binary" } // optional file upload
+            }
+            }
+        }
         }
     },
     response: {
@@ -97,13 +113,14 @@ export const updateInsuranceSchema = {
     }
 };
 
+
 // GET Patient Insurance
 export const getPatientInsuranceSchema = {
     description: "Retrieve all insurance records for a patient",
     tags: ["Patient Insurance"],
     params: {
         type: "object",
-        properties: { patientId: { type: "string" } }
+        properties: { patient_id: { type: "string" } }
     },
     response: {
         200: {
@@ -122,7 +139,7 @@ export const deleteInsuranceSchema = {
     tags: ["Patient Insurance"],
     params: {
         type: "object",
-        properties: { id: { type: "string" } }
+        properties: { id: { type: "string" }, patient_id: { type: "string" } }
     },
     response: {
         200: { type: "object", properties: { message: { type: "string" } } },

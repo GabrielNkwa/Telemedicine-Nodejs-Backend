@@ -10,12 +10,37 @@ export const PermissionSchema = {
 };
 
 export const getPermissionsSchema = {
-    description: "Retrieve all application permissions",
+    description: "Retrieve application permissions with search, filter, and pagination",
     tags: ["Admin Permissions"],
+    querystring: {
+        type: "object",
+        properties: {
+        search: { type: "string" },
+        filter: { type: "string" },
+        page: { type: "integer", minimum: 1, default: 1 },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
+        }
+    },
     response: {
         200: {
-        type: "array",
-        items: PermissionSchema
+        type: "object",
+        properties: {
+            data: {
+            type: "array",
+            items: PermissionSchema
+            },
+            pagination: {
+            type: "object",
+            properties: {
+                page: { type: "integer" },
+                limit: { type: "integer" },
+                total: { type: "integer" },
+                totalPages: { type: "integer" },
+                nextPage: { type: ["integer", "null"] },
+                prevPage: { type: ["integer", "null"] }
+            }
+            }
+        }
         },
         403: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
@@ -28,6 +53,7 @@ export const createPermissionSchema = {
     body: {
         type: "object",
         required: ["key"],
+        additionalProperties: false,
         properties: {
         key: { type: "string" },
         description: { type: "string" }
@@ -57,6 +83,7 @@ export const updatePermissionSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         key: { type: "string" },
         description: { type: "string" }

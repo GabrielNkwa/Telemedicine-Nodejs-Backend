@@ -133,3 +133,46 @@ export async function getDataAccessLogsByUserId(request, reply) {
     }
 }
 
+export async function getUserDataAccessLogs(request, reply) {
+    try {
+        const userId = request.params.user_id || request.user._id;
+        const page = parseInt(request.query.page, 10) || 1;
+        const limit = Math.min(parseInt(request.query.limit, 10) || 20, 100);
+
+        const filter = { 
+            accessed_by: userId,
+            access_method: { $in: ["POST", "PUT", "PATCH", "DELETE"] }
+        };
+
+        if (request.query.success !== undefined) {
+        filter.success = request.query.success === "true";
+        }
+
+        // Only select the fields you want to expose
+        const logs = await DataAccessLog.find(filter, {
+            access_log_id: 1,
+            accessed_by: 1,
+            ip_address: 1,
+            success: 1,
+            action: 1,
+            createdAt: 1,
+        })
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean();
+
+        const total = await DataAccessLog.countDocuments(filter);
+
+        return reply.code(200).send({
+            page,
+            limit,
+            total,
+            logs,
+        });
+    } catch (err) {
+        request.log.error({ err }, "Failed to fetch data access logs");
+        return reply.code(500).send({ error: "Failed to fetch data access logs" });
+    }
+}
+

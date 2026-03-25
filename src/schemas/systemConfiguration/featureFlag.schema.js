@@ -29,6 +29,7 @@ export const createFeatureFlagSchema = {
     tags: ["Feature Flags"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["flag_name", "is_enabled"],
         properties: {
         flag_name: { type: "string" },
@@ -59,19 +60,21 @@ export const updateFeatureFlagSchema = {
     tags: ["Feature Flags"],
     body: {
         type: "object",
+        additionalProperties: false,
+        minProperties: 1,
         properties: {
-        flag_name: { type: "string" },
-        description: { type: "string" },
-        is_enabled: { type: "boolean" },
-        enabled_for_users: {
-            type: "array",
-            items: { type: "string" }
-        },
-        enabled_for_organizations: {
-            type: "array",
-            items: { type: "string" }
-        },
-        enabled_percentage: { type: "integer", minimum: 0, maximum: 100 }
+            flag_name: { type: "string" },
+            description: { type: "string" },
+            is_enabled: { type: "boolean" },
+            enabled_for_users: {
+                type: "array",
+                items: { type: "string" }
+            },
+            enabled_for_organizations: {
+                type: "array",
+                items: { type: "string" }
+            },
+            enabled_percentage: { type: "integer", minimum: 0, maximum: 100 }
         }
     },
     response: {

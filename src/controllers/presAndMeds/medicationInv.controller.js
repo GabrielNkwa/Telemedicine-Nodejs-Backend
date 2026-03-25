@@ -59,7 +59,8 @@ export async function createInventory(request, reply) {
             }),
             OrganizationMember.findOne({ 
                 organization_id: organization_id,
-                user_id: userId 
+                user_id: userId,
+                status: "active" 
             })
         ]);
     
@@ -71,9 +72,10 @@ export async function createInventory(request, reply) {
         
         const inventory = new MedicationInventory({
             ...safeBody,
-            organization_id: request.params.organization_id,
+            organization_id: organization_id,
             created_by: userId
         });
+
         await inventory.save();
         return reply.code(201).send(inventory);
     } catch (err) {
@@ -100,7 +102,14 @@ export async function getInventories(request, reply) {
 // Get inventory by ID
 export async function getInventoryById(request, reply) {
     try {
-        const inventory = await MedicationInventory.findOne({ inventory_id: request.params.id });
+        const id = request.params.id;
+        const organization_id = request.params.organization_id;
+        
+        if (!organization_id) {
+          return reply.code(400).send({ error: "Missing required field: organization_id" })
+        }
+
+        const inventory = await MedicationInventory.findOne({_id: id, organization_id});
         if (!inventory) {
             return reply.code(404).send({ error: "Inventory not found" });
         }
@@ -128,7 +137,8 @@ export async function updateInventory(request, reply) {
     
         const org_member = await OrganizationMember.findOne({ 
           organization_id: organization_id,
-          user_id: userId 
+          user_id: userId,
+          status: "active" 
         })
     
         if (!org_owner) {
@@ -138,17 +148,13 @@ export async function updateInventory(request, reply) {
         }
 
         const inventory = await MedicationInventory.findOne({
-            inventory_id: request.params.id,
+            _id: request.params.id,
             organization_id,
         });
     
         if (!inventory) return reply.code(404).send({ 
             error: "Inventory not found" 
         });
-
-        // if (inventory.created_by.toString() !== request.user._id.toString()) {
-        //     return reply.code(403).send({ error: "You do not have permission to update this inventory" });
-        // }
 
         const safeUpdates = pickFields(request.body, allowedUpdateFields);
         Object.assign(inventory, safeUpdates);
@@ -164,7 +170,7 @@ export async function updateInventory(request, reply) {
 export async function deleteInventory(request, reply) {
     try {
         const userId = request.user._id;
-        const { organization_id } = request.body;
+        const { organization_id } = request.params;
 
         if (!organization_id) {
             return reply.code(400).send({ error: "Missing required field: organization_id" })
@@ -177,7 +183,8 @@ export async function deleteInventory(request, reply) {
 
         const org_member = await OrganizationMember.findOne({ 
             organization_id: organization_id,
-            user_id: userId 
+            user_id: userId,
+            status: "active" 
         })
 
         if (!org_owner) {
@@ -187,7 +194,7 @@ export async function deleteInventory(request, reply) {
         }
 
         const inventory = await MedicationInventory.findOne({
-            inventory_id: request.params.id,
+            _id: request.params.id,
             organization_id,
         });
         

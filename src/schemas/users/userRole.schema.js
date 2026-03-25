@@ -24,6 +24,7 @@ export const UserRoleSchema = {
     tags: ["User Roles"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["role_type"],
         properties: {
         role_type: { type: "string" },
@@ -51,13 +52,14 @@ export const updateRoleSchema = {
     tags: ["User Roles"],
     params: {
         type: "object",
-        required: ["role_id"],
+        required: ["id"],
         properties: {
-        role_id: { type: "string" }
+        id: { type: "string" }
         }
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         is_primary_role: { type: "boolean" }
         }
@@ -96,9 +98,9 @@ export const suspendRoleSchema = {
     tags: ["User Roles"],
     params: {
         type: "object",
-        required: ["role_id"],
+        required: ["id"],
         properties: {
-        role_id: { type: "string" }
+        id: { type: "string" }
         }
     },
     response: {
@@ -121,9 +123,9 @@ export const approveRoleSchema = {
     tags: ["User Roles"],
     params: {
         type: "object",
-        required: ["role_id"],
+        required: ["id"],
         properties: {
-        role_id: { type: "string" }
+        id: { type: "string" }
         }
     },
     response: {

@@ -32,7 +32,7 @@ export async function createConsentRecord(request, reply) {
 // Get all consents for a patient
 export async function getPatientConsents(request, reply) {
   try {
-    const { userId } = request.params;
+    const userId = request.params.user_id;
     const user_id = request.user._id;
 
     if (String(userId) !== String(user_id)) {
@@ -49,12 +49,12 @@ export async function getPatientConsents(request, reply) {
 // Revoke a consent
 export async function revokeConsent(request, reply) {
   try {
+    const id = request.params.id;
     if (!request.user) {
       return reply.code(401).send({ message: "Unauthorized" });
     }
 
-    const { consentId } = request.params;
-    const consent = await ConsentRecord.findOne({ consent_id: consentId });
+    const consent = await ConsentRecord.findById(id);
 
     if (!consent) {
       return reply.code(404).send({ message: "Consent not found" });
@@ -87,16 +87,16 @@ export async function revokeConsent(request, reply) {
   }
 }
 
-
 // Update consent (e.g., new version or text)
 export async function updateConsent(request, reply) {
   try {
+    const id = request.params.id;
+
     if (!request.user) {
       return reply.code(401).send({ message: "Unauthorized" });
     }
 
-    const { consentId } = request.params;
-    const existing = await ConsentRecord.findOne({ consent_id: consentId });
+    const existing = await ConsentRecord.findById(id);
 
     if (!existing) {
       return reply.code(404).send({ message: "Consent not found" });

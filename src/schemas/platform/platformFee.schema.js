@@ -42,6 +42,7 @@ export const updatePlatformFeeSchema = {
     tags: ["Platform - Fee"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["newFee"],
         properties: {
             newFee: { type: "number", minimum: 0 },

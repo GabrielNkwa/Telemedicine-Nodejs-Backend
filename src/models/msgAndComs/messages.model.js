@@ -102,12 +102,6 @@ const messageSchema = new mongoose.Schema({
 
 }, { timestamps: false }); // explicit created_at field
 
-// Indexes
-messageSchema.index({ conversation_id: 1 });
-messageSchema.index({ sender_id: 1 });
-messageSchema.index({ sent_at: 1 });
-messageSchema.index({ is_deleted: 1 });
-
 // Composite index
 messageSchema.index({ conversation_id: 1, sent_at: 1 });
 

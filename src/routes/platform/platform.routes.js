@@ -15,26 +15,34 @@ export default async function platformConfigRoutes(fastify, option) {
     const redis = option.redis;
     
     // ===================== Platform Fee Routes =====================
-    fastify.get("/platform/platform-fee", { 
+    fastify.get("/platform/platform-fee", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: platformFeeSchema.getPlatformFeeSchema  
+        schema: platformFeeSchema.getPlatformFeeSchema
     }, async (request, reply) => {
-        const cacheKey = `platform:platform-fee`
+        const cacheKey = `platform:platform-fee`;
 
-        // Try cache first
-        const cachedPlatformFee = await redis.get(cacheKey);
+        let cachedPlatformFee;
+        try {
+            cachedPlatformFee = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedPlatformFee) {
-            console.log("=============== CACHED PLATFORM FEE ================");
-            console.log(JSON.parse(cachedPlatformFee));
+            request.log.debug({ cacheKey }, "Cache hit for platform fee");
             return reply.code(200).send(JSON.parse(cachedPlatformFee));
         }
 
-        // Otherwise fetch from db
         const platformFee = await platformFeeController.getPlatformFee(request, reply);
-        // Cache for 1 hour
-        const set = await redis.set(cacheKey, JSON.stringify(platformFee), "EX", 3600);
-        console.log("=============== DB PLATFORM FEE ================");
-        console.log(platformFee);
+        if (reply.sent || !platformFee) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(platformFee), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return platformFee;
     });
 
@@ -42,8 +50,13 @@ export default async function platformConfigRoutes(fastify, option) {
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
         schema: platformFeeSchema.updatePlatformFeeSchema
     }, async (request, reply) => {
-        await redis.del(`platform:platform-fee`)
-        return platformFeeController.updatePlatformFee(request, reply);
+        const result = await platformFeeController.updatePlatformFee(request, reply);
+        try {
+            await redis.del(`platform:platform-fee`)
+        } catch (err) {
+            request.log.warn({ err }, "Redis DEL for platform:platform-fee failed");
+        }
+        return result;
     });
 
     // ===================== Delivery Fee Routes =====================
@@ -52,17 +65,29 @@ export default async function platformConfigRoutes(fastify, option) {
         schema: deliverFeeSchema.getDeliveryFeeSchema
     }, async (request, reply) => {
         const cacheKey = `platform:delivery-fee`;
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-            console.log("=============== CACHED DELIVERY FEE ================");
-            console.log(cached)
-            return reply.code(200).send(JSON.parse(cached));
+
+        let cachedDeliveryFee;
+        try {
+            cachedDeliveryFee = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedDeliveryFee) {
+            request.log.debug({ cacheKey }, "Cache hit for delivery fee");
+            return reply.code(200).send(JSON.parse(cachedDeliveryFee));
         }
 
         const fee = await deliveryFeeController.getDeliveryFee(request, reply);
-        await redis.set(cacheKey, JSON.stringify(fee), "EX", 3600);
-        console.log("=============== DB DELIVERY FEE ================");
-        console.log(fee);
+        if (reply.sent || !fee) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(fee), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return fee;
     });
 
@@ -70,27 +95,44 @@ export default async function platformConfigRoutes(fastify, option) {
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
         schema: deliverFeeSchema.updateDeliveryFeeSchema
     }, async (request, reply) => {
-        await redis.del(`platform:delivery-fee`);
-        return deliveryFeeController.updateDeliveryFee(request, reply);
+        const result = await deliveryFeeController.updateDeliveryFee(request, reply);
+        try {
+            await redis.del(`platform:delivery-fee`);
+        } catch (err) {
+            request.log.warn({ err }, "Redis DEL for platform:delivery-fee failed");
+        }
+        return result;
     });
 
     // ===================== Tax Config Routes =====================
     fastify.get("/platform/tax-config", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: taxConfigSchema.taxConfigSchema
+        schema: taxConfigSchema.getTaxConfigSchema
     }, async (request, reply) => {
         const cacheKey = `platform:tax-config`;
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-            console.log("=============== CACHED TAX FEE ================");
-            console.log(cached)
-            return reply.code(200).send(JSON.parse(cached));
+
+        let cachedTaxConfig;
+        try {
+            cachedTaxConfig = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedTaxConfig) {
+            request.log.debug({ cacheKey }, "Cache hit for tax config");
+            return reply.code(200).send(JSON.parse(cachedTaxConfig));
         }
 
         const tax = await taxConfigController.getTaxConfig(request, reply);
-        await redis.set(cacheKey, JSON.stringify(tax), "EX", 3600);
-        console.log("=============== DB TAX FEE ================");
-        console.log(tax)
+        if (reply.sent || !tax) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(tax), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return tax;
     });
 
@@ -98,8 +140,13 @@ export default async function platformConfigRoutes(fastify, option) {
         preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, superAdmin, dataAccessLogger],
         schema: taxConfigSchema.updateTaxConfigSchema 
     }, async (request, reply) => {
-        await redis.del(`platform:tax-config`);
-        return taxConfigController.updateTaxConfig(request, reply);
+        const result = await taxConfigController.updateTaxConfig(request, reply);
+        try {
+            await redis.del(`platform:tax-config`);
+        } catch (err) {
+            request.log.warn({ err }, "Redis DEL for platform:tax-config failed");
+        }
+        return result;
     });
 
     // ===================== Discount Routes =====================
@@ -109,17 +156,29 @@ export default async function platformConfigRoutes(fastify, option) {
     }, async (request, reply) => {
         const { code } = request.params;
         const cacheKey = `platform:discount:${code}`;
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-            console.log("=============== CACHED COUPON ================");
-            console.log(cached)
-            return reply.code(200).send(JSON.parse(cached));
+
+        let cachedDiscount;
+        try {
+            cachedDiscount = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedDiscount) {
+            request.log.debug({ cacheKey }, "Cache hit for discount code");
+            return reply.code(200).send(JSON.parse(cachedDiscount));
         }
 
         const discount = await discountController.getDiscountByCode(request, reply);
-        await redis.set(cacheKey, JSON.stringify(discount), "EX", 3600);
-        console.log("=============== DB COUPON ================");
-        console.log(discount)
+        if (reply.sent || !discount) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(discount), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return discount;
     });
 
@@ -132,8 +191,14 @@ export default async function platformConfigRoutes(fastify, option) {
             return reply.code(400).send({ error: "Discount code is required" });
         }
         request.body.code = code;
-        await redis.del(`platform:discount:${code}`);
-        return discountController.upsertDiscount(request, reply);
+
+        const result = await discountController.upsertDiscount(request, reply);
+        try {
+            await redis.del(`platform:discount:${code}`);
+        } catch (err) {
+            request.log.warn({ err, code }, `Redis DEL failed for platform:discount:${code}`);
+        }
+        return result;
     });
 
     fastify.post("/platform/admin/discount/:code/deactivate", {
@@ -141,8 +206,13 @@ export default async function platformConfigRoutes(fastify, option) {
         schema: discountSchema.deactivateDiscountSchema
     }, async (request, reply) => {
         const { code } = request.params;
-        await redis.del(`platform:discount:${code}`);
-        return discountController.deactivateDiscount(request, reply);
+        const result = await discountController.deactivateDiscount(request, reply);
+        try {
+            await redis.del(`platform:discount:${code}`);
+        } catch (err) {
+            request.log.warn({ err, code }, `Redis DEL failed for platform:discount:${code}`);
+        }
+        return result;
     });
 
 }

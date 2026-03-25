@@ -1,3 +1,4 @@
+import { isValidObjectId } from 'mongoose';
 import UserRole from '../../models/users/userRole.model.js';
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 
@@ -12,7 +13,7 @@ export const assignRole = async (request, reply) => {
       return reply.code(403).send({error: "Admin role cannot be self-assigned"})
     }
 
-    const existingRole = await UserRole.findById({ userId });
+    const existingRole = await UserRole.findOne({ user_id: userId });
     if (existingRole) {
       return reply.code(409).send({ error: 'Role already assigned' });
     }
@@ -34,7 +35,11 @@ export const assignRole = async (request, reply) => {
 export const updateRole = async (request, reply) => {
   try {
     const userId = request.user._id;
-    const { role_id } = request.params;
+    const role_id = request.params.id;
+
+    if (!isValidObjectId(role_id)) {
+      return reply.code(400).send({ error: 'Invalid role id' });
+    }
 
     const allowedFields = ['is_primary_role'];
     const updateData = {};
@@ -46,7 +51,7 @@ export const updateRole = async (request, reply) => {
       return reply.code(400).send({ error: 'No valid fields provided' });
 
     // 🔹 Find role 
-    const role = await UserRole.findOne({ role_id }); 
+    const role = await UserRole.findOne({ _id: role_id }); 
     
     if (!role) { 
       return reply.code(404).send({ 
@@ -69,7 +74,7 @@ export const updateRole = async (request, reply) => {
     updateData.role_status = 'pending_approval';
 
     const updatedRole = await UserRole.findOneAndUpdate(
-      { role_id },
+      { _id: role_id },
       { $set: updateData },
       { new: true }
     );
@@ -108,10 +113,14 @@ export const suspendRole = async (request, reply) => {
         return reply.code(403).send({ error: "You are not authorized to suspend users role." });
     }
 
-    const { role_id } = request.params;
+    const role_id = request.params.id;
+
+    if (!isValidObjectId(role_id)) {
+      return reply.code(400).send({ error: 'Invalid role id' });
+    }
 
     const role = await UserRole.findOneAndUpdate(
-      { role_id },
+      { _id: role_id },
       {
         role_status: "suspended",
         updated_at: new Date()
@@ -144,7 +153,11 @@ export const approveRole = async (request, reply) => {
         return reply.code(403).send({ error: "You are not authorized to approve users role." });
     }
 
-    const { role_id } = request.params;
+    const role_id  = request.params.id;
+
+    if (!isValidObjectId(role_id)) {
+      return reply.code(400).send({ error: 'Invalid role id' });
+    }
     
     // Look up the user's roles in the database
     const userRoles = await UserRole.find({ user_id: userId });
@@ -157,7 +170,7 @@ export const approveRole = async (request, reply) => {
 
     // Approve the target role
     const role = await UserRole.findOneAndUpdate(
-      { role_id },
+      { _id: role_id },
       {
         role_status: "active",
         approved_by: userId,

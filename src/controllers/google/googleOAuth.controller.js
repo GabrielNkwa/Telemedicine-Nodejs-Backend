@@ -1,4 +1,6 @@
 import User from "../../models/users/user.model.js";
+import { redisClient } from "../../../server.js"
+import jwt from "jsonwebtoken";
 
 export async function googleAuth(request, reply) {
   try {
@@ -35,28 +37,66 @@ export async function googleAuth(request, reply) {
         last_login_at: new Date(),
       });
     } else {
+      const cacheKey = `session:${user._id}`
+      
+      // 🔍 Check Redis for existing active token
+      const existingToken = await redisClient.get(cacheKey);
+      if (existingToken) {
+        try {
+          jwt.verify(existingToken, process.env.JWT_SECRET);
+          // If verify succeeds, token is still valid → block login
+          return reply.code(403).send({ success: false, message: "User already has an active session" });
+        } catch (err) {
+          // Token expired → clear Redis and allow login
+          await redisClient.del(cacheKey);
+        }
+      }
+
       user.googleId = userInfo.sub;
       user.last_login_at = new Date();
+
       await user.save();
     }
 
     // Issue JWT
     const token = request.server.jwt.sign({ user_id: user._id.toString(), email: user.email });
 
-    reply
-      .setCookie("token", token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 60 * 60 * 24,
-      })
-      .send({ 
-        success: true, 
-        message: isNewUser ? "Signup successful" : "Login successful", 
-        user
+    const sessionCacheKey = `session:${user._id}`;
+
+    // Save token in Redis with expiry (1 day)
+    await redisClient.set(sessionCacheKey, token, "EX", 60 * 60 * 24);
+
+    const origin = request.headers.origin;
+
+    if (origin === process.env.MOBILE_APP_URL) {
+      // 📱 Mobile app: return token in body
+      return reply.send({
+        success: true,
+        message: isNewUser ? "Signup successful" : "Login successful",
+        user,
+        token,
       });
+    } else {
+      // 🌐 Web: set httpOnly cookie
+      return reply
+        .setCookie("token", token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 60 * 60 * 24,
+        })
+        .send({
+          success: true,
+          message: isNewUser ? "Signup successful" : "Login successful",
+          user,
+        });
+    }
 
   } catch (error) {
-    return reply.code(500).send({ success: false, message: `OAuth error: ${error.message}` });
+    console.error("Google Auth Error:", error);
+    return reply.code(500).send({
+      success: false,
+      message: "Google authentication failed",
+    });
   }
 }

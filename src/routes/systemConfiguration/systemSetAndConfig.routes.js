@@ -18,94 +18,141 @@ import { superAdmin } from "../../middleware/isAdmin.middleware.js";
 import * as featureFlagSchema from "../../schemas/systemConfiguration/featureFlag.schema.js"
 import * as systemSettingSchema from "../../schemas/systemConfiguration/systemSetting.schema.js"
 
+import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+
 export default async function sysSetAndConfigRoutes(fastify, options) {
     const redis = options.redis;
 
     // Feature Flags
     fastify.post("/config/flags/create", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger ],
         schema: featureFlagSchema.createFeatureFlagSchema
     }, async (request, reply) => {
         const result = await createFeatureFlag(request, reply);
         if (reply.statusCode === 201) {
-            await redis.del("config:flags:all");
+            try {
+                await redis.del("config:flags:all");
+            } catch (err) {
+                request.log.warn({ err }, "Redis DEL failed for feature flags cache");
+            }
         }
         return result;
     });
 
     fastify.put("/config/flags/:id/update", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger ],
         schema: featureFlagSchema.updateFeatureFlagSchema
     }, async (request, reply) => {
         const result = await updateFeatureFlag(request, reply);
         if (reply.statusCode === 200) {
-            await redis.del("config:flags:all");
-            await redis.del(`config:flag:${request.params.id}`);
+            try {
+                await redis.del("config:flags:all");
+                await redis.del(`config:flag:${request.params.id}`);
+            } catch (err) {
+                request.log.warn({ err }, "Redis DEL failed for feature flags cache");
+            }
         }
         return result;
     });
 
     // System Settings
     fastify.post("/config/settings/create", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger ],
         schema: systemSettingSchema.createSystemSettingSchema
     }, async (request, reply) => {
         const result = await createSystemSetting(request, reply);
         if (reply.statusCode === 201) {
-            await redis.del("config:settings:all");
+            try {
+                await redis.del("config:settings:all");
+            } catch (err) {
+                request.log.warn({ err }, "Redis DEL failed for system settings cache");
+            }
         }
         return result;
     });
 
     fastify.put("/config/settings/:id/update", {
-        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin ],
+        preHandler: [ fastify.authenticate, checkAdminRole, superAdmin, dataAccessLogger ],
         schema: systemSettingSchema.updateSystemSettingSchema
     }, async (request, reply) => {
         const result = await updateSystemSetting(request, reply);
         if (reply.statusCode === 200) {
-            await redis.del("config:settings:all");
-            await redis.del(`config:setting:${request.params.id}`);
+            try {
+                await redis.del("config:settings:all");
+                await redis.del(`config:setting:${request.params.id}`);
+            } catch (err) {
+                request.log.warn({ err }, "Redis DEL failed for system settings cache");
+            }
         }
         return result;
     });
 
-    // Get Feature Flags (cached)
+    // GET Feature Flags (cache enabled)
     fastify.get("/config/flags", {
-        preHandler: [ fastify.authenticate ],
+        preHandler: [fastify.authenticate, dataAccessLogger],
         schema: featureFlagSchema.getFeatureFlagsSchema
     }, async (request, reply) => {
         const cacheKey = "config:flags:all";
-        const cachedFlags = await redis.get(cacheKey);
+
+        let cachedFlags;
+        try {
+            cachedFlags = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedFlags) {
-            console.log("===== CACHED FEATURE FLAGS =====");
+            request.log.debug({ cacheKey }, "Cache hit for feature flags");
             return reply.code(200).send(JSON.parse(cachedFlags));
         }
 
         const flags = await FeatureFlag.find({ is_enabled: true });
-        if (flags.length > 0) {
-            await redis.set(cacheKey, JSON.stringify(flags), "EX", 3600);
-            console.log("===== DB FEATURE FLAGS =====");
+        if (reply.sent || !flags) return;
+
+        try {
+            if (flags.length > 0) {
+                await redis.set(cacheKey, JSON.stringify(flags), "EX", 3600);
+            }
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return reply.code(200).send(flags);
     });
 
-    // Get System Settings (cached)
+    // GET System Settings (cache enabled)
     fastify.get("/config/settings", {
-        preHandler: [ fastify.authenticate ],
+        preHandler: [fastify.authenticate, dataAccessLogger],
         schema: systemSettingSchema.getSystemSettingsSchema
     }, async (request, reply) => {
         const cacheKey = "config:settings:all";
-        const cachedSettings = await redis.get(cacheKey);
+
+        let cachedSettings;
+        try {
+            cachedSettings = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedSettings) {
-            console.log("===== CACHED SYSTEM SETTINGS =====");
+            request.log.debug({ cacheKey }, "Cache hit for system settings");
             return reply.code(200).send(JSON.parse(cachedSettings));
         }
 
         const settings = await SystemSetting.find({ is_public: true });
-        if (settings.length > 0) {
-            await redis.set(cacheKey, JSON.stringify(settings), "EX", 3600);
-            console.log("===== DB SYSTEM SETTINGS =====");
+        if (reply.sent || !settings) return;
+
+        try {
+            if (settings.length > 0) {
+                await redis.set(cacheKey, JSON.stringify(settings), "EX", 3600);
+            }
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return reply.code(200).send(settings);
     });
+
 }

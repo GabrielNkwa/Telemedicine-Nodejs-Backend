@@ -66,9 +66,9 @@ export async function checkIfUserHasOrganization(request, reply) {
   }
 }
 
-export default async function checkOrgMembership(request, reply) {
+export async function checkOrgMembership(request, reply) {
   try {
-    const userId = request.user?._id;
+    const userId = request.user._id;
     const orgId = request.params.organization_id;
 
     if (!userId || !orgId) {

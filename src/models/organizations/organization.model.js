@@ -174,6 +174,17 @@ const organizationSchema = new mongoose.Schema({
     //     default: null
     // },
 
+    // ✅ Bank account details
+    bank_account: {
+        account_name: { type: String, maxlength: 255, required: true },
+        account_number: { type: String, maxlength: 50, required: true },
+        bank_name: { type: String, maxlength: 255, required: true },
+        bank_branch: { type: String, maxlength: 255, default: null },
+        swift_code: { type: String, maxlength: 50, default: null },
+        iban: { type: String, maxlength: 50, default: null },
+        currency: { type: String, maxlength: 10, default: "NGN" } // default to Nigerian Naira, adjust as needed
+    },
+
     created_by: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
@@ -205,6 +216,23 @@ organizationSchema.set("toJSON", {
     transform: (doc, ret) => {
         if (ret.logo_url) {
             delete ret.logo_url.publicId;
+        }
+        if (ret.bank_account) {
+            delete ret.bank_account._id;
+            delete ret.bank_account.currency; 
+            delete ret.bank_account.account_name;
+            delete ret.bank_account.bank_name;
+            delete ret.bank_account.bank_branch;
+            delete ret.bank_account.swift_code;
+            delete ret.bank_account.iban;
+            // Mask sensitive bank account data
+            if (ret.bank_account.account_number) {
+                const accNum = String(ret.bank_account.account_number);
+                ret.bank_account.account_number =
+                    accNum.length <= 4
+                        ? "*".repeat(accNum.length)
+                        : accNum.slice(-4).padStart(accNum.length, "*");
+            }
         }
         return ret;
     }

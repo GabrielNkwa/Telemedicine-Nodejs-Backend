@@ -85,42 +85,14 @@ const userSchema = new mongoose.Schema({
         default: false
     },
 
-    verification_token: {
-        type: String,
-        default: null,
-        index: true
-    },
-
-    resendVerificationCount: { 
-        type: Number, 
-        default: 0 
-    },
-    
-    resendVerificationResetAt: { 
-        type: Date 
-    },
-
-    sendForgotpaswordCount: { 
-        type: Number, 
-        default: 0 
-    },
-
-    sendForgotpaswordCountResetAt: { 
-        type: Date 
-    },
-
-    reactivation_token: {
-        type: String,
-        default: null,
-        index: true
-    },
-
-    deactivation_token: {
-        type: String,
-        default: null,
-        index: true
+    login_history: {
+        type: [{
+            ip: String,
+            user_agent: String,
+            logged_in_at: Date
+        }],
+        // select: false
     }
-
 
 }, { timestamps: false }); // explicit created_at & updated_at fields
 
@@ -129,24 +101,27 @@ userSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
+// In your User schema file
+userSchema.virtual("profile", {
+    ref: "UserProfile",
+    localField: "_id",        
+    foreignField: "user_id",  
+    justOne: true             
+});
 
 // Remove sensitive fields from JSON output
 userSchema.set("toJSON", {
-  transform: (doc, ret) => {
-    delete ret.password_hash;
-    delete ret.verification_token;
-    delete ret.resendVerificationCount;
-    delete ret.resendVerificationResetAt;
-    delete ret.sendForgotpaswordCount;
-    delete ret.sendForgotpaswordCountResetAt;
-    delete ret.googleId;
-    delete ret.auth_provider;
-    delete ret.reactivation_token;
-    delete ret.deactivation_token;
-    return ret;
-  }
+    virtuals: true,
+    transform: (doc, ret) => {
+        delete ret.password_hash;
+        delete ret.googleId;
+        delete ret.auth_provider;
+        delete ret.login_history;
+        return ret;
+    }
 });
 
+userSchema.set("toObject", { virtuals: true });
 
 const User = mongoose.model("User", userSchema);
 

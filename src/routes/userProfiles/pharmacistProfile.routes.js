@@ -9,83 +9,147 @@ import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import checkAdminRole from "../../middleware/isAdmin.middleware.js"
 import {checkPharmacistRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js"
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+import * as pharmacistProfileSchema from "../../schemas/userProfiles/pharmacistProfile.schema.js"
+
+async function invalidatePharmacistProfileCaches(redis) {
+  const stream = redis.scanStream({ match: "pharmacistProfile:all:*" });
+  const keys = [];
+  for await (const resultKeys of stream) {
+    keys.push(...resultKeys);
+  }
+  if (keys.length > 0) {
+    await redis.del(keys);
+  }
+}
+
 
 async function pharmacistProfileRoutes(fastify, option) {
     const redis = option.redis;
 
-    fastify.post("/pharmacist-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole, dataAccessLogger] }, 
+    fastify.post("/profiles/pharmacist/create", { 
+            preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole, dataAccessLogger], 
+            schema: pharmacistProfileSchema.createPharmacistProfileSchema
+        }, 
         async (request, reply) => {
-            await redis.del(`pharmacistProfile:${request.user._id}`)
-            await redis.del(`pharmacistProfile:all`)
-            return createPharmacistProfile(request, reply);
+            const result = await createPharmacistProfile(request, reply);
+            if (result) {
+                try {
+                    await redis.del(`pharmacistProfile:${request.user._id}`);
+                    await redis.del(`pharmacistProfile:all`);
+                    await invalidatePharmacistProfileCaches(redis);
+                } catch (err) {
+                    request.log.warn({ err }, "Failed to invalidate pharmacist profile caches after creation");
+                }
+            }
+            return result;
         }
     );
 
-    fastify.get("/pharmacist-profile/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] }, 
-        async (request, reply) => {
-            const cacheKey = `pharmacistProfile:all`
+    // LIST Pharmacist Profiles (cache enabled, paginated)
+    fastify.get("/profiles/pharmacist/all", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: pharmacistProfileSchema.getPharmacistsProfileSchema
+    }, async (request, reply) => {
+        const page = request.query.page || 1;
+        const limit = request.query.limit || 10;
+        const cacheKey = `pharmacistProfile:all:${page}_${limit}`;
 
-            //try cache first
-            const cachedPharmacistsProfile = await redis.get(cacheKey)
-            if (cachedPharmacistsProfile) {
-                console.log("============================ CACHED pharmacists PROFILES ==============================");
-                console.log(JSON.parse(cachedPharmacistsProfile));
-                return reply.code(200).send(JSON.parse(cachedPharmacistsProfile));
-            }
+        let cachedPharmacistsProfile;
+        try {
+            cachedPharmacistsProfile = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
 
-            // otherwise fetch from DB
-            const pharmacistsProfile = await getPharmacistsProfile(request, reply);
-            if (!pharmacistsProfile) return;
-            //cache for 1 hour
+        if (cachedPharmacistsProfile) {
+            request.log.debug({ cacheKey }, "Cache hit for pharmacists profiles list");
+            return reply.code(200).send(JSON.parse(cachedPharmacistsProfile));
+        }
+
+        const pharmacistsProfile = await getPharmacistsProfile(request, reply);
+        if (reply.sent || !pharmacistsProfile) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(pharmacistsProfile), "EX", 3600);
-
-            console.log("============================ DB pharmacist PROFILE ==============================");
-            console.log(pharmacistsProfile);
-            
-            return pharmacistsProfile;
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
-    )
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
-    fastify.get("/pharmacist-profile/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger] }, 
-        async (request, reply) => {
-            const cacheKey = `pharmacistProfile:${request.params.userId}`
+        return pharmacistsProfile;
+    });
 
-            //try cache first
-            const cachedPharmacistProfile = await redis.get(cacheKey)
-            if (cachedPharmacistProfile) {
-                console.log("============================ CACHED pharmacist PROFILE ==============================");
-                console.log(JSON.parse(cachedPharmacistProfile));
-                return reply.code(200).send(JSON.parse(cachedPharmacistProfile));
-            }
 
-            // otherwise fetch from DB
-            const pharmacistProfile = await getPharmacistProfile(request, reply);
-            if (!pharmacistProfile) return;
-            //cache for 1 hour
+    // GET Pharmacist Profile by User ID (cache enabled)
+    fastify.get("/profiles/pharmacist/:user_id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: pharmacistProfileSchema.getPharmacistProfileSchema
+    }, async (request, reply) => {
+        const cacheKey = `pharmacistProfile:${request.params.user_id}`;
+
+        let cachedPharmacistProfile;
+        try {
+            cachedPharmacistProfile = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedPharmacistProfile) {
+            request.log.debug({ cacheKey }, "Cache hit for pharmacist profile by ID");
+            return reply.code(200).send(JSON.parse(cachedPharmacistProfile));
+        }
+
+        const pharmacistProfile = await getPharmacistProfile(request, reply);
+        if (reply.sent || !pharmacistProfile) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(pharmacistProfile), "EX", 3600);
-
-            console.log("============================ DB pharmacist PROFILE ==============================");
-            console.log(pharmacistProfile);
-            
-            return pharmacistProfile;
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
-    );
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
-    fastify.put("/pharmacist-profile/:user_id", { preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole, dataAccessLogger] }, 
+        return pharmacistProfile;
+    });
+
+    fastify.put("/profiles/pharmacist/:user_id/update", { 
+            preHandler: [fastify.authenticate, checkUserProfile, checkPharmacistRole, dataAccessLogger],
+            schema: pharmacistProfileSchema.updatePharmacistProfileSchema
+        }, 
         async (request, reply) => {
-            await redis.del(`pharmacistProfile:${request.params.user_id}`)
-            await redis.del(`pharmacistProfile:all`)
-            return updatePharmacistProfile(request, reply);
+            const result = await updatePharmacistProfile(request, reply);
+            if (result) {
+                try {
+                    await redis.del(`pharmacistProfile:${request.params.user_id}`);
+                    await redis.del(`pharmacistProfile:all`);
+                    await invalidatePharmacistProfileCaches(redis);
+                } catch (err) {
+                    request.log.warn({ err }, "Failed to invalidate pharmacist profile caches after update");
+                }
+            }
+            return result;
         }
     );
 
-    fastify.put("/pharmacist-profile/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger] }, 
+    fastify.put("/profiles/pharmacist/:user_id/verify", { 
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger],
+        schema: pharmacistProfileSchema.verifyPharmacistProfileSchema
+        }, 
         async (request, reply) => {
-            await redis.del(`pharmacistProfile:${request.params.user_id}`);
-            await redis.del(`pharmacistProfile:all`)
-            return verifyPharmacistProfile(request, reply);
+            const result = await verifyPharmacistProfile(request, reply);
+            if (result) {
+                try {
+                    await redis.del(`pharmacistProfile:${request.params.user_id}`);
+                    await redis.del(`pharmacistProfile:all`);
+                    await invalidatePharmacistProfileCaches(redis);
+                } catch (err) {
+                    request.log.warn({ err }, "Failed to invalidate pharmacist profile caches after verification");
+                }
+            }
+            return result;
         }
     );
+
 }
 
 export default pharmacistProfileRoutes;

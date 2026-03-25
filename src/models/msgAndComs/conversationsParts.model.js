@@ -58,10 +58,6 @@ const conversationParticipantSchema = new mongoose.Schema({
 
 }, { timestamps: false }); // explicit joined_at, left_at, last_read_at fields
 
-// Indexes
-conversationParticipantSchema.index({ conversation_id: 1 });
-conversationParticipantSchema.index({ user_id: 1 });
-
 // Composite index
 conversationParticipantSchema.index({ conversation_id: 1, user_id: 1 });
 

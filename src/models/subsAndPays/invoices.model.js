@@ -91,24 +91,9 @@ const invoiceSchema = new mongoose.Schema({
     pdf_url: {
         type: String,
         default: null
-    },
-
-    created_at: {
-        type: Date,
-        default: Date.now
-    },
-
-    updated_at: {
-        type: Date,
-        default: Date.now
     }
 
-}, { timestamps: false }); // explicit created_at & updated_at fields
-
-// Middleware to auto-update `updated_at`
-invoiceSchema.pre("save", function() {
-    this.updated_at = Date.now();
-});
+}, { timestamps: true });
 
 // Indexes
 invoiceSchema.index({ invoice_number: 1 }, { unique: true });

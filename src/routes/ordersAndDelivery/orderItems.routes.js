@@ -12,12 +12,12 @@ export default async function OrderRoutes(fastify, option) {
         schema: orderItemsSchema.getUserOrderItemsSchema
     }, orderController.getUserOrderItems);
 
-    fastify.get("/orders/items/organization/:organization_id ", {
+    fastify.get("/orders/items/organization/:organization_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger],
         schema: orderItemsSchema.getOrganizationOrderItemsSchema
     }, orderController.getOrganizationOrderItems);
 
-    fastify.put("/orders/items/:itemId/organization/:organization_id ", {
+    fastify.put("/orders/items/:id/organization/:organization_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger],
         schema: orderItemsSchema.updateOrderItemSchema
     }, orderController.updateOrderItem);

@@ -1,6 +1,35 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
+const VendorPaymentSchema = new mongoose.Schema({
+    organization_id: { 
+        type: mongoose.Schema.Types.ObjectId, 
+        ref: "Organization", 
+        required: true 
+    },
+    
+    subtotal: { 
+        type: Number, 
+        required: true 
+    },
+
+    platform_fee: { 
+        type: Number, 
+        required: true 
+    },
+
+    vendor_payout: { 
+        type: Number, 
+        required: true 
+    },
+
+    payout_status: { 
+        type: String, 
+        enum: ["pending", "paid", "failed"], 
+        default: "pending" 
+    }
+});
+
 const paymentSchema = new mongoose.Schema({
     payment_id: {
         type: String,
@@ -18,20 +47,6 @@ const paymentSchema = new mongoose.Schema({
     },
 
     payer_organization_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Organization",
-        default: null,
-        index: true
-    },
-
-    payee_user_id: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        default: null,
-        index: true
-    },
-
-    payee_organization_id: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Organization",
         default: null,
@@ -61,13 +76,13 @@ const paymentSchema = new mongoose.Schema({
     currency: {
         type: String,
         maxlength: 3,
-        default: "USD"
+        default: "NGN"
     },
 
     payment_method: {
         type: String,
-        enum: ["card", "bank_transfer", "wallet", "insurance", "mobile_money"],
-        required: true
+        enum: ["card", "bank_transfer", "wallet", "insurance", "mobile_money", "pending"],
+        default: "pending"
     },
 
     payment_status: {
@@ -86,9 +101,8 @@ const paymentSchema = new mongoose.Schema({
 
     payment_gateway: {
         type: String,
-        maxlength: 50,
-        required: true,
-        index: true
+        enum: ["paystack", "flutterwave", "stripe", "pending"],
+        default: "pending"
     },
 
     gateway_transaction_id: {
@@ -135,22 +149,12 @@ const paymentSchema = new mongoose.Schema({
         default: null
     },
 
-    created_at: {
-        type: Date,
-        default: Date.now
-    },
-
-    updated_at: {
-        type: Date,
-        default: Date.now
+    vendor_payments: {
+        type: [VendorPaymentSchema],
+        default: []
     }
 
-}, { timestamps: false });
-
-// Middleware to auto-update `updated_at`
-paymentSchema.pre("save", function() {
-    this.updated_at = Date.now();
-});
+}, { timestamps: true });
 
 // Composite index
 paymentSchema.index({ payer_user_id: 1, payment_status: 1 });

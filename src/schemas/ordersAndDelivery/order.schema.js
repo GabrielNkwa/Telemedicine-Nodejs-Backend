@@ -1,4 +1,5 @@
 // order.schemas.js
+import { OrderItemSchema } from "./orderItems.schema.js"
 
 // Base schema for an Order
 export const OrderSchema = {
@@ -19,14 +20,14 @@ export const OrderSchema = {
         total_amount: { type: "number" },
         delivery_method: { type: "string" },
         delivery_address: {
-        type: "object",
-        properties: {
-            street: { type: "string" },
-            city: { type: "string" },
-            state: { type: "string" },
-            country: { type: "string" },
-            postal_code: { type: "string" }
-        }
+            type: "object",
+            properties: {
+                street: { type: "string" },
+                city: { type: "string" },
+                state: { type: "string" },
+                country: { type: "string" },
+                postal_code: { type: "string" }
+            }
         },
         platform_fee_percentage: { type: "number" },
         platform_fee: { type: "number" },
@@ -42,7 +43,6 @@ export const PaymentSchema = {
     properties: {
         _id: { type: "string" },
         payer_user_id: { type: "string" },
-        payee_organization_id: { type: "string" },
         payment_type: { type: "string" },
         amount: { type: "number" },
         currency: { type: "string" },
@@ -50,7 +50,36 @@ export const PaymentSchema = {
         payment_status: { type: "string" },
         transaction_reference: { type: "string" },
         payment_gateway: { type: "string" },
-        createdAt: { type: "string", format: "date-time" }
+        vendor_payments: {
+            type: "array",
+            items: {
+                type: "object",
+                properties: {
+                    organization_id: { type: "string" },
+                    subtotal: { type: "number" },
+                    platform_fee: { type: "number" },
+                    vendor_payout: { type: "number" },
+                    payout_status: { type: "string", enum: ["pending","paid","failed"] }
+                }
+            }
+        },
+        createdAt: { type: "string", format: "date-time" },
+        updatedAt: { type: "string", format: "date-time" }
+    }
+};
+
+// VendorSchema.js
+export const VendorSchema = {
+    type: "object",
+    properties: {
+        organization_id: { type: "string" },
+        subtotal: { type: "number" },
+        platform_fee: { type: "number" },
+        vendor_payout: { type: "number" },
+        delivery_status: { 
+        type: "string", 
+        enum: ["pending","ready_for_pickup","out_for_delivery","delivered","cancelled"] 
+        }
     }
 };
 
@@ -60,9 +89,9 @@ export const checkoutSchema = {
     tags: ["Orders"],
     body: {
         type: "object",
-        required: ["pharmacy_id", "order_type", "delivery_method", "delivery_address", "payment_method", "payment_gateway"],
+        additionalProperties: false,
+        required: ["order_type", "delivery_method", "delivery_address"],
         properties: {
-        pharmacy_id: { type: "string" },
         order_type: { type: "string", enum: ["delivery", "pickup"] },
         delivery_method: { type: "string", enum: ["doorstep", "pickup_station"] },
         delivery_address: {
@@ -76,9 +105,6 @@ export const checkoutSchema = {
             postal_code: { type: "string" }
             }
         },
-        payment_method: { type: "string", enum: ["card", "cash", "transfer"] },
-        payment_gateway: { type: "string", enum: ["paystack", "flutterwave", "stripe"] },
-        payment_status: { type: "string", enum: ["pending", "completed", "failed"] },
         discount_code: { type: "string" }
         }
     },
@@ -87,16 +113,8 @@ export const checkoutSchema = {
         type: "object",
         properties: {
             message: { type: "string" },
-            results: {
-            type: "array",
-            items: {
-                type: "object",
-                properties: {
-                order: OrderSchema,
-                payment: PaymentSchema
-                }
-            }
-            }
+            order: OrderSchema,
+            payment: PaymentSchema
         }
         },
         400: { type: "object", properties: { message: { type: "string" } } },
@@ -111,31 +129,44 @@ export const getUserOrdersSchema = {
     querystring: {
         type: "object",
         properties: {
-        status: { type: "string" },
-        startDate: { type: "string", format: "date-time" },
-        endDate: { type: "string", format: "date-time" },
-        page: { type: "integer", minimum: 1, default: 1 },
-        limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
+            status: { type: "string" },
+            startDate: { type: "string", format: "date-time" },
+            endDate: { type: "string", format: "date-time" },
+            page: { type: "integer", minimum: 1, default: 1 },
+            limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
         }
     },
     response: {
         200: {
-        type: "object",
-        properties: {
-            orders: {
-            type: "array",
-            items: OrderSchema
-            },
-            pagination: {
             type: "object",
             properties: {
-                total: { type: "integer" },
-                page: { type: "integer" },
-                limit: { type: "integer" },
-                totalPages: { type: "integer" }
+                orders: {
+                    type: "array",
+                    items: {
+                        type: "object",
+                            properties: {
+                            ...OrderSchema.properties,
+                            vendors: {
+                                type: "array",
+                                items: VendorSchema
+                            },
+                            items: {
+                                type: "array",
+                                items: OrderItemSchema
+                            }
+                        }
+                    }
+                },
+                pagination: {
+                    type: "object",
+                    properties: {
+                        total: { type: "integer" },
+                        page: { type: "integer" },
+                        limit: { type: "integer" },
+                        totalPages: { type: "integer" }
+                    }
+                }
             }
-            }
-        }
         },
         500: { type: "object", properties: { message: { type: "string" }, error: { type: "object" } } }
     }
@@ -168,7 +199,27 @@ export const getOrganizationOrdersSchema = {
         properties: {
             orders: {
             type: "array",
-            items: OrderSchema
+            items: {
+                type: "object",
+                properties: {
+                order_id: { type: "string" },
+                order_number: { type: "string" },
+                customer_id: { type: "string" },
+                order_type: { type: "string" },
+                order_status: { type: "string" },
+                payment_status: { type: "string" },
+                createdAt: { type: "string", format: "date-time" },
+                payment: PaymentSchema,
+                vendors: {
+                    type: "array",
+                    items: VendorSchema
+                },
+                items: {
+                    type: "array",
+                    items: OrderItemSchema
+                }
+                }
+            }
             },
             pagination: {
             type: "object",
@@ -193,26 +244,28 @@ export const updateOrderSchema = {
     params: {
         type: "object",
         properties: {
-        orderId: { type: "string" },
-        organization_id: { type: "string" }
+            id: { type: "string" },
+            organization_id: { type: "string" }
         },
-        required: ["orderId", "organization_id"]
+        required: ["id", "organization_id"]
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
-        order_status: { type: "string" },
-        delivery_method: { type: "string" },
-        delivery_address: {
-            type: "object",
-            properties: {
-            street: { type: "string" },
-            city: { type: "string" },
-            state: { type: "string" },
-            country: { type: "string" },
-            postal_code: { type: "string" }
+            delivery_status: { type: "string", enum: ["pending","ready_for_pickup","out_for_delivery","delivered","cancelled"] },
+            // optionally allow updating delivery method/address if permitted
+            delivery_method: { type: "string", enum: ["doorstep", "pickup_station"] },
+            delivery_address: {
+                type: "object",
+                properties: {
+                street: { type: "string" },
+                city: { type: "string" },
+                state: { type: "string" },
+                country: { type: "string" },
+                postal_code: { type: "string" }
+                }
             }
-        }
         }
     },
     response: {
@@ -220,7 +273,27 @@ export const updateOrderSchema = {
         type: "object",
         properties: {
             message: { type: "string" },
-            order: OrderSchema
+            order: {
+            type: "object",
+            properties: {
+                order_id: { type: "string" },
+                order_number: { type: "string" },
+                customer_id: { type: "string" },
+                order_type: { type: "string" },
+                order_status: { type: "string" },
+                payment_status: { type: "string" },
+                createdAt: { type: "string", format: "date-time" },
+                payment: PaymentSchema,
+                vendors: {
+                type: "array",
+                items: VendorSchema
+                },
+                items: {
+                type: "array",
+                items: OrderItemSchema
+                }
+            }
+            }
         }
         },
         403: { type: "object", properties: { error: { type: "string" } } },
@@ -228,3 +301,4 @@ export const updateOrderSchema = {
         500: { type: "object", properties: { message: { type: "string" }, error: { type: "object" } } }
     }
 };
+

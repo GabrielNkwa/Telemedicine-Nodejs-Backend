@@ -1,5 +1,5 @@
 import SocialWorkerProfile from "../../models/userProfiles/socialworkerProfile.model.js";
-import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 // Create social worker profile
 export async function createSocialWorkerProfile(request, reply) {
@@ -44,13 +44,42 @@ export async function createSocialWorkerProfile(request, reply) {
 // Get socials workers profiles
 export async function getSocialWorkersProfile(request, reply) {
     try {
-        const profile = await SocialWorkerProfile.findOne({ credentials_verified: true })
+        const { page = 1, limit = 10 } = request.query || {};
+        const parsedPage = Number.parseInt(page, 10);
+        const parsedLimit = Number.parseInt(limit, 10);
+        const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const limitPerPage = Number.isFinite(parsedLimit)
+            ? Math.min(Math.max(parsedLimit, 1), 100)
+            : 10;
+        const skip = (currentPage - 1) * limitPerPage;
 
-        if (!profile) {
-            return reply.code(404).send({ error: "Socials workers profile not found" });
+        // Count total
+        const totalProfiles = await SocialWorkerProfile.countDocuments({ credentials_verified: true });
+        
+        const profiles = await SocialWorkerProfile.find({ credentials_verified: true })
+            .skip(skip)
+            .limit(limitPerPage)
+            .sort({ created_at: -1 });
+
+        if (!profiles || profiles.length === 0) {
+            return reply.code(404).send({ error: "Social worker profiles not found" });
         }
 
-        return profile;
+        const totalPages = Math.ceil(totalProfiles / limitPerPage);
+
+        const data = {
+            data: profiles,
+            pagination: {
+                page: currentPage,
+                limit: limitPerPage,
+                total: totalProfiles,
+                totalPages,
+                nextPage: currentPage < totalPages ? currentPage + 1 : null,
+                prevPage: currentPage > 1 ? currentPage - 1 : null
+            }
+        }
+
+        return reply.send(data);
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -60,7 +89,7 @@ export async function getSocialWorkersProfile(request, reply) {
 // Get social worker profile by user_id
 export async function getSocialWorkerProfile(request, reply) {
     try {
-        const { userId } = request.params;
+        const userId = request.params.user_id;
         const profile = await SocialWorkerProfile.findOne({ user_id: userId, credentials_verified: true })
         .populate("organization_id");
 
@@ -121,15 +150,9 @@ export async function updateSocialWorkerProfile(request, reply) {
 export async function verifySocialWorkerProfile(request, reply) {
     try {
         const userId = request.user._id;
-        const admin = await AdminProfile.findOne({ user_id: userId });
-        
-        if (!admin) {
-            return reply.code(403).send({ error: "Admin profile required" });
-        }
 
-        if (!admin.permissions.includes("verify_users_profile")) {
-            return reply.code(403).send({ error: "You are not authorized to verify users profile." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin", "org_admin"], "verify_users_profile");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
         const { user_id } = request.params;
         const verified_by = userId;
@@ -146,7 +169,7 @@ export async function verifySocialWorkerProfile(request, reply) {
         );
 
         if (!updatedProfile) {
-            return reply.code(404).send({ error: "social worker profile not found" });
+            return reply.code(404).send({ error: "Social worker profile not found" });
         }
 
         return reply.send(updatedProfile);

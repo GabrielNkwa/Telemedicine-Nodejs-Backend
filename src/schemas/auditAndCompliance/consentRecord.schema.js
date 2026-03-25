@@ -1,4 +1,5 @@
 // Base schema for a single consent record
+
 export const ConsentRecordSchema = {
     type: "object",
     properties: {
@@ -39,6 +40,7 @@ export const createConsentSchema = {
     tags: ["Consent Records"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["consent_type", "consent_text", "consent_version", "granted"],
         properties: {
         consent_type: ConsentRecordSchema.properties.consent_type,
@@ -63,7 +65,8 @@ export const getPatientConsentsSchema = {
     tags: ["Consent Records"],
     params: {
         type: "object",
-        properties: { userId: { type: "string" } }
+        required: ["user_id"],
+        properties: { user_id: { type: "string" } }
     },
     response: {
         200: {
@@ -81,7 +84,8 @@ export const revokeConsentSchema = {
     tags: ["Consent Records"],
     params: {
         type: "object",
-        properties: { consentId: { type: "string" } }
+        required: ["id"],
+        properties: { id: { type: "string" } }
     },
     response: {
         200: ConsentRecordSchema,
@@ -98,15 +102,18 @@ export const updateConsentSchema = {
     tags: ["Consent Records"],
     params: {
         type: "object",
-        properties: { consentId: { type: "string" } }
+        required: ["id"],
+        properties: { id: { type: "string" } }
     },
     body: {
         type: "object",
+        additionalProperties: false,
+        minProperties: 1,
         properties: {
-        consent_text: { type: "string" },
-        consent_version: { type: "string" },
-        granted: { type: "boolean" },
-        expires_at: { type: "string", format: "date-time" }
+            consent_text: { type: "string" },
+            consent_version: { type: "string" },
+            granted: { type: "boolean" },
+            expires_at: { type: "string", format: "date-time" }
         }
     },
     response: {

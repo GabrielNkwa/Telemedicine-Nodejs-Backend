@@ -30,12 +30,12 @@ export const addToCartSchema = {
     tags: ["Cart"],
     body: {
         type: "object",
-        required: ["inventory_id", "medication_id", "quantity", "unit_price"],
+        additionalProperties: false,
+        required: ["inventory_id", "medication_id", "quantity"],
         properties: {
         inventory_id: { type: "string" },
         medication_id: { type: "string" },
-        quantity: { type: "integer", minimum: 1 },
-        unit_price: { type: "number" }
+        quantity: { type: "integer", minimum: 1 }
         }
     },
     response: {
@@ -56,6 +56,7 @@ export const updateCartItemSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["quantity"],
         properties: {
         quantity: { type: "integer", minimum: 1 }

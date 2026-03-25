@@ -26,7 +26,8 @@ export const createMember = async (request, reply) => {
 
         const org_member = await OrganizationMember.findOne({
             organization_id: organization_id,
-            user_id: userId
+            user_id: userId,
+            status: "active"
         });
 
         if (!organization) {
@@ -38,7 +39,7 @@ export const createMember = async (request, reply) => {
         const memberExists = await OrganizationMember.findOne({
             organization_id: organization_id,
             user_id: user_id,
-            status: "active"
+            // status: "active"
         });
 
         if (memberExists) {
@@ -55,9 +56,9 @@ export const createMember = async (request, reply) => {
         });
 
         await member.save();
-        reply.code(201).send(member);
+        return reply.code(201).send(member);
     } catch (error) {
-        reply.code(400).send({ error: error.message });
+        return reply.code(400).send({ error: error.message });
     }
 };
 
@@ -88,7 +89,7 @@ export const getMembers = async (request, reply) => {
         const members = await OrganizationMember.find({ organization_id });
         return members;
     } catch (error) {
-        reply.code(500).send({ error: error.message });
+        return reply.code(500).send({ error: error.message });
     }
 };
 
@@ -126,7 +127,7 @@ export const getMemberById = async (request, reply) => {
 
         return member;
     } catch (error) {
-        reply.code(500).send({ error: error.message });
+        return reply.code(500).send({ error: error.message });
     }
 };
 
@@ -165,9 +166,9 @@ export const updateMember = async (request, reply) => {
         return reply.code(404).send({ error: "Member not found" });
         }
 
-        reply.send(updatedMember);
+        return reply.send(updatedMember);
     } catch (error) {
-        reply.code(400).send({ error: error.message });
+        return reply.code(400).send({ error: error.message });
     }
 };
 
@@ -204,9 +205,9 @@ export const deleteMember = async (request, reply) => {
         return reply.code(404).send({ error: "Member not found" });
         }
 
-        reply.send({ message: "Member deleted successfully" });
+        return reply.send({ message: "Member deleted successfully" });
     } catch (error) {
-        reply.code(500).send({ error: error.message });
+        return reply.code(500).send({ error: error.message });
     }
 };
 
@@ -238,7 +239,7 @@ export const updatePermissions = async (request, reply) => {
       return reply.code(400).send({ error: "permissions must be an array" });
     }
 
-    // ✅ Validate incoming permissions against AdminPermission collection
+    // ✅ Validate incoming permissions against OrgPermission collection
     if (permissions && permissions.length > 0) {
         try {
             await validateOrgPermissions(permissions)
@@ -254,10 +255,10 @@ export const updatePermissions = async (request, reply) => {
     );
 
     if (!updatedOrgMemberPerm) return reply.code(404).send({ error: 'Organization member not found' });
-    reply.send({ message: 'Permissions updated', updatedOrgMemberPerm });
+    return reply.send({ message: 'Permissions updated', updatedOrgMemberPerm });
   } catch (err) {
         console.error(err);
-        reply.code(500).send({ error: 'Internal Server Error' });
+        return reply.code(500).send({ error: 'Internal Server Error' });
   }
 };
 
@@ -289,7 +290,7 @@ export const removePermissions = async (request, reply) => {
             return reply.code(400).send({ error: "permissions must be an array" });
         }
 
-        // ✅ Validate incoming permissions against AdminPermission collection
+        // ✅ Validate incoming permissions against OrgPermission collection
         if (permissions && permissions.length > 0) {
             try {
                 await validateOrgPermissions(permissions)
@@ -305,9 +306,9 @@ export const removePermissions = async (request, reply) => {
         );
 
         if (!removedOrgMemberPerm) return reply.code(404).send({ error: "Organization member not found" });
-        reply.send({ message: "Permissions updated", removedOrgMemberPerm });
+        return reply.send({ message: "Permissions updated", removedOrgMemberPerm });
     } catch (err) {
         console.error(err);
-        reply.code(500).send({ error: "Internal Server Error" });
+        return reply.code(500).send({ error: "Internal Server Error" });
     }
 };

@@ -18,74 +18,98 @@ export default async function appointmentRoutes(fastify, option) {
             schema: appointmentSchema.createAppointmentSchema 
         }, 
         async (request, reply) => {
-            await redis.del(`appointments:${request.user._id}`)
-            await redis.del(`appointments:all:${request.user._id}`);
-            return createAppointment(request, reply);
+            const result = await createAppointment(request, reply);
+            if (reply.statusCode >= 200 && reply.statusCode < 300) {
+                try {
+                    await redis.del(`appointments:${request.user._id}`)
+                    await redis.del(`appointments:all:${request.user._id}`);
+                } catch (err) {
+                    request.log.warn({ err }, "Redis DEL failed during appointment create");
+                }
+            }
+            return result;
         }
     );
 
+    // LIST All Appointments (cache enabled)
     fastify.get("/appointments/all", {
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
-            schema: appointmentSchema.getAllAppointmentsSchema
-        },
-        async (request, reply) => {
-            const cacheKey = `appointments:all:${request.user._id}`
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: appointmentSchema.getAllAppointmentsSchema
+    }, async (request, reply) => {
+        const cacheKey = `appointments:all:${request.user._id}`;
 
-            // Try cache first
-            const cachedAppointments = await redis.get(cacheKey);
-            if (cachedAppointments) {
-                console.log("============================ CACHED APPOINTMENTS ==============================");
-                console.log(JSON.parse(cachedAppointments));
-                return reply.code(200).send(JSON.parse(cachedAppointments));
-            }
+        let cachedAppointments;
+        try {
+            cachedAppointments = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
 
-            // otherwise fetch from DB
-            const appointments = await getAllUserAppointments(request, reply);
-            if (!appointments) return;
-            //Cache for 1 hour
+        if (cachedAppointments) {
+            request.log.debug({ cacheKey }, "Cache hit for all appointments");
+            return reply.code(200).send(JSON.parse(cachedAppointments));
+        }
+
+        const appointments = await getAllUserAppointments(request, reply);
+        if (reply.sent || !appointments) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(appointments), "EX", 3600);
-            console.log("============================ DB APPOINTMENTS ==============================");
-            console.log(appointments);
-        
-            return appointments;
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
-    )
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
-    fastify.get("/appointments/:id", { 
-            preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
-            schema: appointmentSchema.getAppointmentSchema 
-        },
-        async (request, reply) => {
-             const cacheKey = `appointments:${request.user._id}:${request.params.id}`
+        return appointments;
+    });
 
-            // Try cache first
-            const cachedAppointment = await redis.get(cacheKey);
-            if (cachedAppointment) {
-                console.log("============================ CACHED APPOINTMENT ==============================");
-                console.log(JSON.parse(cachedAppointment));
-                return reply.code(200).send(JSON.parse(cachedAppointment));
-            }
+    // GET Appointment by ID (cache enabled)
+    fastify.get("/appointments/:id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: appointmentSchema.getAppointmentSchema
+    }, async (request, reply) => {
+        const cacheKey = `appointments:${request.user._id}:${request.params.id}`;
 
-            // otherwise fetch from DB
-            const appointment = await getAppointment(request, reply);
-            if (!appointment) return;
-            //Cache for 1 hour
+        let cachedAppointment;
+        try {
+            cachedAppointment = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedAppointment) {
+            request.log.debug({ cacheKey }, "Cache hit for appointment");
+            return reply.code(200).send(JSON.parse(cachedAppointment));
+        }
+
+        const appointment = await getAppointment(request, reply);
+        if (reply.sent || !appointment) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(appointment), "EX", 3600);
-            console.log("============================ DB APPOINTMENT ==============================");
-            console.log(appointment);
-        
-            return appointment;
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
-    );
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
-    fastify.patch("/appointments/:appointment_id/update", { 
+        return appointment;
+    });
+
+    fastify.put("/appointments/:id/update", { 
             preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ],
             schema: appointmentSchema.updateAppointmentSchema 
         },
         async (request, reply) => {
-            await redis.del(`appointments:all:${request.user._id}`);
-            await redis.del(`appointments:${request.user._id}:${request.params.appointment_id}`);
-            return updateAppointment(request, reply);
+            const result = await updateAppointment(request, reply);
+            if (reply.statusCode >= 200 && reply.statusCode < 300) {
+                try {
+                    await redis.del(`appointments:all:${request.user._id}`);
+                    await redis.del(`appointments:${request.user._id}:${request.params.id}`);
+                } catch (err) {
+                    request.log.warn({ err }, "Redis DEL failed during appointment update");
+                }
+            }  
+            return result;
         }
     );
 
@@ -94,9 +118,18 @@ export default async function appointmentRoutes(fastify, option) {
             schema: appointmentSchema.deleteAppointmentSchema
         },
         async (request, reply) => {
-            await redis.del(`appointments:all:${request.user._id}`);
-            await redis.del(`appointments:${request.user._id}:${request.params.id}`);
-            return deleteAppointment(request, reply);
+            const result = await deleteAppointment(request, reply);
+            
+            if (reply.statusCode >= 200 && reply.statusCode < 300) {
+                try {
+                    await redis.del(`appointments:all:${request.user._id}`);
+                    await redis.del(`appointments:${request.user._id}:${request.params.id}`);
+                } catch (err) {
+                    request.log.warn({ err }, "Redis DEL failed during appointment delete");
+                }
+            }
+            
+            return result;
         }
     );
 }

@@ -29,10 +29,15 @@ export default async function parseImageUpload(request) {
         savePath: filepath
       });
 
-      // validate mimetype
-      if (!part.mimetype.startsWith("image")) {
+      // validate mimetype or extension
+      const allowedExts = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+      const ext = path.extname(part.filename).toLowerCase();
+      const allowedMimetypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+
+      if (!allowedMimetypes.includes(part.mimetype) || !allowedExts.includes(ext)) {
         throw new Error("File is not an image, please upload an image file.");
       }
+
 
       // validate size (Fastify sets truncated if over limit)
       if (part.file.truncated) {

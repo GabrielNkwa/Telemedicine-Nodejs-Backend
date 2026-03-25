@@ -1,3 +1,4 @@
+
 const frontendFields = {
   "organization_name": "Sunrise Health Clinic",
   "organization_type": "clinic",
@@ -53,9 +54,13 @@ export const createOrganization = async (request, reply) => {
       coordinates_lng,
       operating_hours,
       tax_id,
-      // subscription_tier_id,
-      // subscription_status,
-      // created_by:
+      account_name,
+      account_number,
+      bank_name,
+      bank_branch,
+      swift_code,
+      iban,
+      currency
     } = request.body;
 
     // validate required fields
@@ -70,15 +75,13 @@ export const createOrganization = async (request, reply) => {
       !location_state && "location_state",
       !location_country && "location_country",
       !postal_code && "postal_code",
-      !website_url && "website_url,",
-      !description && "description,",
-      !coordinates_lat && "coordinates_lat,",
-      !coordinates_lng && "coordinates_lng,",
-      !operating_hours && "operating_hours,",
-      !tax_id && "tax_id,",
-      // !subscription_tier_id && "subscription_tier_id",
-      // !subscription_status && "subscription_status",
-      // !created_by && "created_by",
+      !description && "description",
+      !operating_hours && "operating_hours",
+      !tax_id && "tax_id",
+      !account_name && "account_name",
+      !account_number && "account_number",
+      !bank_name && "bank_name",
+      !currency && "currency",
       !request.file && "logo_url"
     ].filter(Boolean);
 
@@ -90,33 +93,22 @@ export const createOrganization = async (request, reply) => {
       });
     }
 
-    // 🔹 Check if organization already exists 
-    const existingOrgName = await Organization.findOne({ 
-      organization_name
-    }); 
-
-    const existingOrgRegNum = await Organization.findOne({ 
-      registration_number
+    // 🔹 Check for duplicates
+    const existingOrg = await Organization.findOne({
+      $or: [{ organization_name }, { registration_number }]
     });
-    
-    if (existingOrgName) { 
-      return reply.code(409).send({ 
-        success: false, 
-        message: "Organization with this name already exists", 
-      }); 
-    }
 
-    if (existingOrgRegNum) {
-      return reply.code(409).send({ 
-        success: false, 
-        message: "Organization with this registration number already exists", 
-      }); 
+    if (existingOrg) {
+      const field = existingOrg.organization_name === organization_name 
+        ? "name" : "registration number";
+      return reply.code(409).send({
+        success: false,
+        message: `Organization with this ${field} already exists`,
+      });
     }
 
     // upload logo to Cloudinary
     const { url, publicId } = await uploadToCloudinary(request.file.path);
-
-    const orgUser = request.user._id;
 
     const orgData = {
       organization_name,
@@ -136,10 +128,18 @@ export const createOrganization = async (request, reply) => {
       coordinates_lat,
       coordinates_lng,
       operating_hours,
-      tax_id
-    }
+      tax_id,
+      bank_account: {
+        account_name,
+        account_number,
+        bank_name,
+        bank_branch,
+        swift_code,
+        iban,
+        currency
+      }
+    };
 
-    // create organization
     const org = new Organization(orgData);
 
     if (request.file && request.file.path) {
@@ -155,8 +155,8 @@ export const createOrganization = async (request, reply) => {
 
 export const updateOrganization = async (request, reply) => {
   try {
-    const orgId = request.params.id; 
-    const userId = request.user._id; 
+    const orgId = request.params.id;
+    const userId = request.user._id;
 
     const allowedFields = [
       "organization_name",
@@ -174,13 +174,28 @@ export const updateOrganization = async (request, reply) => {
       "coordinates_lat",
       "coordinates_lng",
       "operating_hours",
-      "tax_id"
+      "tax_id",
+      "account_name",
+      "account_number",
+      "bank_name",
+      "bank_branch",
+      "swift_code",
+      "iban",
+      "currency"
     ];
 
     const updates = {};
 
     for (const field of allowedFields) {
-      if (request.body[field] !== undefined) updates[field] = request.body[field];
+      if (request.body[field] !== undefined) {
+        if (
+          ["account_name", "account_number", "bank_name", "bank_branch", "swift_code", "iban", "currency"].includes(field)
+        ) {
+          updates[`bank_account.${field}`] = request.body[field];
+        } else {
+          updates[field] = request.body[field];
+        }
+      }
     }
 
     if (Object.keys(updates).length === 0) {
@@ -190,17 +205,17 @@ export const updateOrganization = async (request, reply) => {
       });
     }
 
-    // find existing organization
-    const org_owner = await Organization.findOne({ 
-      organization_id: orgId,
-      created_by: userId 
-    })
+    // check authorization
+    const org_owner = await Organization.findOne({
+      _id: orgId,
+      created_by: userId
+    });
 
-    const org_member = await OrganizationMember.findOne({ 
+    const org_member = await OrganizationMember.findOne({
       organization_id: orgId,
       user_id: userId,
       status: "active",
-    })
+    });
 
     if (!org_owner) {
       if (!org_member || !org_member.permissions.includes("update_organization_details")) {
@@ -208,37 +223,42 @@ export const updateOrganization = async (request, reply) => {
       }
     }
 
-    // 🔹 If a new logo file is provided
+    // 🔹 Handle logo update
     if (request.file) {
-      // delete old logo from Cloudinary if it exists
-      if (org.logo_url && org.logo_url.publicId) {
-        await cloudinary.v2.uploader.destroy(org.logo_url.publicId);
-        console.log("🗑 Deleted old Cloudinary image:", org.logo_url.publicId);
+      const { url, publicId } = await uploadToCloudinary(request.file.path);
+      updates.logo_url = { url, publicId };
 
-        // upload new logo
-        const { url, publicId } = await uploadToCloudinary(request.file.path);
-        // attach new logo info
-        updates.logo_url = { url, publicId };
-
+      const existingOrg = await Organization.findById(orgId);
+      if (existingOrg?.logo_url?.publicId) {
+        try {
+          await cloudinary.v2.uploader.destroy(existingOrg.logo_url.publicId);
+        } catch (cleanupErr) {
+          request.log?.warn(
+            { err: cleanupErr, publicId: existingOrg.logo_url.publicId },
+            "Failed to delete old Cloudinary image"
+          );
+        }
       }
     }
 
-    // 🔹 Always set is_verified to false on update
+    // 🔹 Always reset verification
     updates.is_verified = false;
 
-    // update organization
     const updatedOrg = await Organization.findOneAndUpdate(
-      { organization_id: orgId },
+      { _id: orgId },
       { $set: updates },
       { new: true, runValidators: true }
     );
 
-    // clean up local file
+    if (!updatedOrg) {
+      return reply.code(404).send({ success: false, error: "Organization not found" });
+    }
+
     if (request.file && request.file.path) {
       fs.unlinkSync(request.file.path);
     }
 
-    reply.code(200).send({ success: true, data: updatedOrg });
+    return reply.code(200).send({ success: true, data: updatedOrg });
   } catch (err) {
     reply.code(500).send({ success: false, error: err.message });
   }
@@ -246,10 +266,64 @@ export const updateOrganization = async (request, reply) => {
 
 export const getOrganizations = async (request, reply) => {
   try {
-    const orgs = await Organization.find({is_verified: true});
-    return orgs;
+    const { search, filter, page = 1, limit = 10 } = request.query || {};
+
+    const currentPage = Math.max(1, parseInt(String(page), 10) || 1);
+    const limitPerPage = Math.min(Math.max(1, parseInt(String(limit), 10) || 10), 100);
+    const skip = (currentPage - 1) * limitPerPage;
+
+    const andClauses = [{ is_verified: true }];
+
+    // Filter by organization_type or location_country
+    if (filter) {
+      andClauses.push({
+        $or: [
+          { organization_type: filter },
+          { location_country: filter }
+        ]
+      });
+    }
+
+    // Search by organization_name, city, or state
+    if (search) {
+      const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escapedSearch, "i");
+      andClauses.push({
+        $or: [
+          { organization_name: searchRegex },
+          { location_city: searchRegex },
+          { location_state: searchRegex }
+        ]
+      });
+    }
+
+    const query = andClauses.length === 1 ? andClauses[0] : { $and: andClauses };
+
+    // Count total matching organizations
+    const totalOrgs = await Organization.countDocuments(query);
+
+    // Fetch paginated results
+    const orgs = await Organization.find(query)
+      .sort({ created_at: -1, _id: -1 })
+      .skip(skip)
+      .limit(limitPerPage);
+
+    const totalPages = Math.ceil(totalOrgs / limitPerPage);
+
+    return {
+      data: orgs,
+      pagination: {
+        page: currentPage,
+        limit: limitPerPage,
+        total: totalOrgs,
+        totalPages,
+        nextPage: currentPage < totalPages ? currentPage + 1 : null,
+        prevPage: currentPage > 1 ? currentPage - 1 : null
+      }
+    };
   } catch (err) {
-    reply.code(500).send({ error: err.message });
+    request.log.error(err);
+    return reply.code(500).send({ error: "Internal server error" });
   }
 };
 
@@ -257,7 +331,7 @@ export const getOrganizationById = async (request, reply) => {
   try {
     const orgId = request.params.id;
 
-    const org = await Organization.findOne({ organization_id: orgId });
+    const org = await Organization.findById(orgId);
     if (!org) return reply.code(404).send({ error: "Organization not found" });
     return org;
   } catch (err) {
@@ -282,7 +356,7 @@ export const deleteOrganization = async (request, reply) => {
 
     // find existing organization
     const org_owner = await Organization.findOne({ 
-      organization_id: orgId,
+      _id: orgId,
       created_by: userId 
     })
 
@@ -296,6 +370,12 @@ export const deleteOrganization = async (request, reply) => {
       if (!org_member || !org_member.permissions.includes("delete_organization")) {
         return reply.code(403).send({ error: "You are not authorized to delete organization." });
       }
+    }
+
+    // Delete the organization
+    const deletedOrg = await Organization.findByIdAndDelete(orgId);
+    if (!deletedOrg) {
+      return reply.code(404).send({ error: "Organization not found" });
     }
 
     reply.send({ message: "Organization deleted successfully" });
@@ -317,7 +397,7 @@ export const verifyOrganization = async (request, reply) => {
         return reply.code(403).send({ error: "You are not authorized verify organization." });
     }
 
-    const org = await Organization.findOne({ organization_id: orgId });
+    const org = await Organization.findById(orgId);
     if (!org) return reply.code(404).send({ error: "Organization not found" });
 
     org.is_verified = true;

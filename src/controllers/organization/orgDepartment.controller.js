@@ -16,7 +16,6 @@ const frontendFields = {
   "__v":0
 }
 
-
 // Create a new department
 export const createDepartment = async (request, reply) => {
   try {
@@ -58,7 +57,7 @@ export const createDepartment = async (request, reply) => {
 export const getDepartments = async (request, reply) => {
   try {
     const userId = request.user._id; 
-    const organization_id = request.organization_id;
+    const organization_id = request.organization_id || request.params.organization_id;
 
     if (!organization_id) {
       return reply.code(400).send({ error: "Missing required field: organization_id" })
@@ -91,7 +90,7 @@ export const getDepartments = async (request, reply) => {
 // Get a department by ID
 export const getDepartmentById = async (request, reply) => {
   try {
-    const organization_id = request.organization_id;
+    const organization_id = request.organization_id || request.params.organization_id;
     const userId = request.user._id;
     const {id} = request.params;
 
@@ -117,7 +116,7 @@ export const getDepartmentById = async (request, reply) => {
     }
 
     // First verify the department belongs to the user's organization
-    const department = await OrganizationDepartment.findOne({ organization_id: organization_id, _id: id });
+    const department = await OrganizationDepartment.findOne({ _id: id, organization_id: organization_id });
 
     if (!department) {
       return reply.code(404).send({ error: "Department not found" });
@@ -136,10 +135,14 @@ export const updateDepartment = async (request, reply) => {
     // First verify the department belongs to the user's organization
     const {id} = request.params;
     const userId = request.user._id;
-    const organization_id = request.organization_id;
+    const organization_id = request.organization_id || request.params.organization_id;
 
     if (!id) {
       return reply.code(400).send({ error: "Missing required field: department id" })
+    }
+
+    if (!organization_id) {
+      return reply.code(400).send({ error: "Missing required field: organization_id" })
     }
 
     const org_owner = await Organization.findOne({ 
@@ -168,7 +171,7 @@ export const updateDepartment = async (request, reply) => {
     }
 
     const updatedDepartment = await OrganizationDepartment.findOneAndUpdate(
-      { _id: id, organization_id: request.organization_id },
+      { _id: id, organization_id },
       { $set: { ...updateData, updated_at: Date.now() } },
       { new: true, runValidators: true }
     );

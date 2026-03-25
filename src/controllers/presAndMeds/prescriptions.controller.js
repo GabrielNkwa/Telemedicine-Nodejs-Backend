@@ -29,7 +29,7 @@ function filterFields(body, allowedFields) {
 export async function createPrescription(request, reply) {
   try {
     const { organization_id } = request.body;
-    const userId = request.user.id;
+    const userId = request.user._id;
 
     const user_role = await UserRole.findOne({ user_id: userId });
     if (!user_role) {
@@ -61,6 +61,8 @@ export async function createPrescription(request, reply) {
     const prescription = new Prescription({
       ...safeData,
       prescriber_id: request.user._id,
+      patient_id: request.params.patient_id,
+      organization_id: request.body.organization_id,
       status: "pending", // enforce initial status
       expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) // example: 30 days expiry
     });
@@ -76,6 +78,7 @@ export async function createPrescription(request, reply) {
 // Update prescription with ownership check
 export async function updatePrescription(request, reply) {
   try {
+    const userId = request.user._id;
     const user_role = await UserRole.findOne({ user_id: request.user._id });
     if (!user_role) {
       return reply.code(403).send({ error: "No role assigned to user" });
@@ -85,7 +88,10 @@ export async function updatePrescription(request, reply) {
       return reply.code(403).send({ error: "Only doctors can update prescriptions" });
     }
 
-    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+    const prescription = await Prescription.findOne({ 
+      _id: request.params.id,
+      patient_id: request.params.patient_id 
+    });
 
     if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
 
@@ -175,12 +181,13 @@ export async function getPrescriptions(request, reply) {
 // Get prescription by ID
 export async function getPrescriptionById(request, reply) {
   try {
+    const prescription_id = request.params.id
     const user_role = await UserRole.findOne({ user_id: request.user._id });
     if (!user_role) {
       return reply.code(403).send({ error: "No role assigned to user" });
     }
 
-    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+    const prescription = await Prescription.findById(prescription_id);
     if (!prescription) {
       return reply.code(404).send({ error: "Prescription not found" });
     }
@@ -227,6 +234,7 @@ export async function getPrescriptionById(request, reply) {
 // Delete prescription with ownership check
 export async function deletePrescription(request, reply) {
   try {
+    const userId = request.user._id;
     const user_role = await UserRole.findOne({ user_id: request.user._id })
 
     if (!user_role) {
@@ -238,7 +246,11 @@ export async function deletePrescription(request, reply) {
       return reply.code(403).send({ error: "Only doctors can delete prescriptions" });
     }
 
-    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+    const prescription = await Prescription.findOne({ 
+      _id: request.params.id,
+      patient_id: request.params.patient_id 
+    });
+
     if (!prescription) return reply.code(404).send({ error: "Prescription not found" });
 
     const org_owner = await Organization.findOne({ 
@@ -268,14 +280,13 @@ export async function deletePrescription(request, reply) {
 
 export async function verifyPrescription(request, reply) {
   try {
-    const prescription = await Prescription.findOne({ prescription_id: request.params.id });
+    const prescription = await Prescription.findOne({ 
+      _id: request.params.id,
+      patient_id: request.params.patient_id 
+    });
     if (!prescription) {
       return reply.code(404).send({ error: "Prescription not found" });
     }
-
-    if (prescription.patient_id.toString() !== request.params.patient_id) {
-      return reply.code(400).send({ error: "patient_id does not match this prescription" });
-    }  
 
     const user_role = await UserRole.findOne({ user_id: request.user._id })
 
@@ -295,8 +306,8 @@ export async function verifyPrescription(request, reply) {
 
     // Verify pharmacist membership in that pharmacy
     const org_owner = await Organization.findOne({ 
-      user_id: request.user._id,
-      organization_id: prescription.pharmacy_id,
+      created_by: request.user._id,
+      _id: prescription.pharmacy_id,
     })
 
     const org_member = await OrganizationMember.findOne({ 
@@ -307,9 +318,9 @@ export async function verifyPrescription(request, reply) {
     })
 
     if (!org_owner) {
-        if (!org_member || !org_member.permissions.includes("verify_prescriptions")) {
-            return reply.code(403).send({ error: "You are not authorized to view org depertments" });
-        }
+      if (!org_member || !org_member.permissions.includes("verify_prescriptions")) {
+        return reply.code(403).send({ error: "You are not authorized to verify prescriptions." });
+      }
     }
 
     // Update verification fields

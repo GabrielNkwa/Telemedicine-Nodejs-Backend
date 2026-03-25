@@ -39,7 +39,8 @@ export const createMemberSchema = {
     },
     body: {
         type: "object",
-        required: ["organization_id", "user_id", "role_in_organization", "employment_type", "status"],
+        additionalProperties: false,
+        required: ["user_id", "role_in_organization", "employment_type", "status"],
         properties: {
         organization_id: { type: "string" },
         user_id: { type: "string" },
@@ -115,6 +116,7 @@ export const updateMemberSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         role_in_organization: {
             type: "string",
@@ -173,6 +175,7 @@ export const updatePermissionsSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["permissions"],
         properties: {
         permissions: { type: "array", items: { type: "string" } }
@@ -206,6 +209,7 @@ export const removePermissionsSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["permissions"],
         properties: {
         permissions: { type: "array", items: { type: "string" } }

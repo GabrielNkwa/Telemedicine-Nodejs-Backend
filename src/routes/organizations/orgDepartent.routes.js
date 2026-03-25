@@ -9,7 +9,7 @@ import * as orgDepartmentSchema from "../../schemas/organization/orgDepartment.s
 import { checkOrganization } from "../../middleware/checkOrg.middleware.js";
 import {getOrgCheck} from "../../middleware/getOrganization.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
-import checkOrgMembership from "../../middleware/checkOrg.middleware.js"
+import {checkOrgMembership} from "../../middleware/checkOrg.middleware.js"
 
 export default async function organizationDepartmentRoutes(fastify, option) {
     const redis = option.redis;
@@ -20,77 +20,117 @@ export default async function organizationDepartmentRoutes(fastify, option) {
         schema: orgDepartmentSchema.createDepartmentSchema  
         }, 
         async (request, reply) => {
-            await redis.del(`departments:${request.organization_id}`); // Invalidate cache for department list
-            await createDepartment(request, reply);
+            const result = await createDepartment(request, reply);
+            if (reply.statusCode >= 200 && reply.statusCode < 300) {
+                try {
+                    await redis.del(`departments:${request.organization_id}`); // Invalidate cache for department list
+                } catch (err) {
+                    request.log.warn({ err, organization_id: request.organization_id }, "Redis DEL failed, proceeding without cache invalidation");
+                }
+            }
+            return result
         }
     );
 
+    // LIST Departments by Organization (cache enabled)
     fastify.get("/departments/org/:organization_id", {
-            preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
-            schema: orgDepartmentSchema.getDepartmentsSchema
-        }, 
-        async (request, reply) => {
-            const cacheKey = `departments:${request.params.organization_id}`;
-            
-            // Check Redis cache first
-            const cachedData = await redis.get(cacheKey);
-            if (cachedData) {
-                console.log("========== Cached departments =========")
-                console.log(JSON.parse(cachedData))
-                return JSON.parse(cachedData);
-            }
+        preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
+        schema: orgDepartmentSchema.getDepartmentsSchema
+    }, async (request, reply) => {
+        const cacheKey = `departments:${request.organization_id}`;
 
-            // If not in cache, fetch from database
-            const departments = await getDepartments(request, reply);
-            // Store the result in Redis cache for 1 hour
-            await redis.set(cacheKey, JSON.stringify(departments), 'EX', 3600);
-            console.log("========== DB departments =========")
-            console.log(departments)
-            return departments;
+        let cachedDepartments;
+        try {
+            cachedDepartments = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
         }
-    );
 
+        if (cachedDepartments) {
+            request.log.debug({ cacheKey }, "Cache hit for organization departments");
+            return reply.code(200).send(JSON.parse(cachedDepartments));
+        }
+
+        const departments = await getDepartments(request, reply);
+        if (reply.sent || !departments) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(departments), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
+        return departments;
+    });
+
+    // GET Department by ID (cache enabled)
     fastify.get("/departments/:organization_id/:id", {
-            preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
-            schema: orgDepartmentSchema.getDepartmentByIdSchema
-        }, 
-        async (request, reply) => {
-            const cacheKey = `department:${request.params.organization_id}:${request.params.id}`;
-            
-            // Check Redis cache first
-            const cachedData = await redis.get(cacheKey);
-            if (cachedData) {
-                console.log("========== Cached department =========")
-                console.log(JSON.parse(cachedData))
-                return JSON.parse(cachedData);
-            }
-            
-            // If not in cache, fetch from database
-            const department = await getDepartmentById(request, reply);
-            // Store the result in Redis cache for 1 hour
-            await redis.set(cacheKey, JSON.stringify(department), 'EX', 3600);
-            console.log("========== DB department =========")
-            console.log(department)
-            return department;
-           
-        }
-    );
+        preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
+        schema: orgDepartmentSchema.getDepartmentByIdSchema
+    }, async (request, reply) => {
+        const cacheKey = `department:${request.organization_id}:${request.params.id}`;
 
-    fastify.put("/departments/:id/update", { 
+        let cachedDepartment;
+        try {
+            cachedDepartment = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedDepartment) {
+            request.log.debug({ cacheKey }, "Cache hit for department");
+            return reply.code(200).send(JSON.parse(cachedDepartment));
+        }
+
+        const department = await getDepartmentById(request, reply);
+        if (reply.sent || !department) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(department), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
+        return department;
+    });
+
+    fastify.put("/departments/:organization_id/:id/update", { 
             preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
             schema: orgDepartmentSchema.updateDepartmentSchema 
         }, 
         async (request, reply) => {
-            await redis.del(`departments:${request.organization_id}`); // Invalidate cache for department list
-            await redis.del(`department:${request.organization_id}:${request.params.id}`);
-            return await updateDepartment(request, reply);
+            const result = await updateDepartment(request, reply);
+            if (reply.statusCode >= 200 && reply.statusCode < 300) {
+                try {
+                    await redis.del(`departments:${request.organization_id}`);
+                    await redis.del(`department:${request.organization_id}:${request.params.id}`);
+                } catch (err) {
+                    request.log.warn({ err, organization_id: request.organization_id }, "Redis DEL failed, proceeding without cache invalidation");
+                }
+            }
+            return result;
         }
     );
 
-    // fastify.delete("/departments/:id/delete", {
-    //         preHandler: [fastify.authenticate, checkOrganization],
-    //         schema: orgDepartmentSchema.deleteDepartmentSchema
-    //     }, deleteDepartment
-    // );
+    fastify.delete("/departments/:organization_id/:id/delete", {
+            preHandler: [fastify.authenticate, checkOrganization, dataAccessLogger],
+            schema: orgDepartmentSchema.deleteDepartmentSchema
+        }, 
+        async (request, reply) => {
+            const result = await deleteDepartment(request, reply);
+            if (reply.statusCode >= 200 && reply.statusCode < 300) {
+                try {
+                    await redis.del(`departments:${request.organization_id}`);
+                    await redis.del(`department:${request.organization_id}:${request.params.id}`);
+                } catch (err) {                
+                    request.log.warn({ err, organization_id: request.organization_id }, "Redis DEL failed, proceeding without cache invalidation");
+                }
+            }
+            return result;
+        }
+        
+    );
 }
 

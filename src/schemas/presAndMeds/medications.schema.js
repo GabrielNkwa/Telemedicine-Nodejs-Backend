@@ -44,31 +44,88 @@ export const createMedicationSchema = {
     description: "Create a new medication record",
     tags: ["Medications"],
     body: {
-        type: "object",
-        required: ["medication_name", "generic_name", "organization_id"],
-        properties: {
-            medication_name: { type: "string" },
-            generic_name: { type: "string" },
-            organization_id: { type: "string" },
-            brand_names: { type: "string" },
-            drug_class: { type: "string" },
-            controlled_substance_schedule: { type: "string" },
-            forms_available: { type: "string" },
-            strengths_available: { type: "string" },
-            manufacturer: { type: "string" },
-            description: { type: "string" },
-            indications: { type: "string" },
-            contraindications: { type: "string" },
-            side_effects: { type: "string" },
-            interactions: { type: "string" },
-            pregnancy_category: { type: "string" },
-            requires_prescription: { type: "boolean" }
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["medication_name", "generic_name", "organization_id"],
+            properties: {
+                medication_name: { type: "string" },
+                generic_name: { type: "string" },
+                organization_id: { type: "string" },
+                brand_names: { type: "string" },
+                drug_class: { type: "string" },
+                controlled_substance_schedule: { type: "string" },
+                forms_available: { type: "string" },
+                strengths_available: { type: "string" },
+                manufacturer: { type: "string" },
+                description: { type: "string" },
+                indications: { type: "string" },
+                contraindications: { type: "string" },
+                side_effects: { type: "string" },
+                interactions: { type: "string" },
+                pregnancy_category: { type: "string" },
+                requires_prescription: { type: "boolean" },
+                image: { type: "string", format: "binary" } // file upload field
+            }
+            }
+        }
         }
     },
     response: {
         201: MedicationSchema,
         400: { type: "object", properties: { error: { type: "string" } } },
         403: { type: "object", properties: { error: { type: "string" } } },
+        500: { type: "object", properties: { error: { type: "string" } } }
+    }
+};
+
+// ===================== Update Medication =====================
+export const updateMedicationSchema = {
+    description: "Update an existing medication record",
+    tags: ["Medications"],
+    params: {
+        type: "object",
+        required: ["id", "organization_id"],
+        properties: {
+            id: { type: "string" },
+            organization_id: { type: "string" }
+        }
+    },
+    body: {
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+                medication_name: { type: "string" },
+                generic_name: { type: "string" },
+                brand_names: { type: "string" },
+                drug_class: { type: "string" },
+                controlled_substance_schedule: { type: "string" },
+                forms_available: { type: "string" },
+                strengths_available: { type: "string" },
+                manufacturer: { type: "string" },
+                description: { type: "string" },
+                indications: { type: "string" },
+                contraindications: { type: "string" },
+                side_effects: { type: "string" },
+                interactions: { type: "string" },
+                pregnancy_category: { type: "string" },
+                requires_prescription: { type: "boolean" },
+                image: { type: "string", format: "binary" } // file upload field
+            }
+            }
+        }
+        }
+    },
+    response: {
+        200: MedicationSchema,
+        400: { type: "object", properties: { error: { type: "string" } } },
+        403: { type: "object", properties: { error: { type: "string" } } },
+        404: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
     }
 };
@@ -114,51 +171,15 @@ export const getMedicationsSchema = {
 export const getMedicationByIdSchema = {
     description: "Retrieve a single medication record by ID",
     tags: ["Medications"],
-    response: {
-        200: MedicationSchema,
-        404: { type: "object", properties: { error: { type: "string" } } },
-        500: { type: "object", properties: { error: { type: "string" } } }
-    }
-};
-
-// ===================== Update Medication =====================
-export const updateMedicationSchema = {
-    description: "Update an existing medication record",
-    tags: ["Medications"],
-    body: {
+    params: {
         type: "object",
+        required: ["id"],
         properties: {
-            medication_name: { type: "string" },
-            generic_name: { type: "string" },
-            brand_names: { type: "string" },
-            drug_class: { type: "string" },
-            controlled_substance_schedule: { type: "string" },
-            forms_available: { type: "string" },
-            strengths_available: { type: "string" },
-            manufacturer: { type: "string" },
-            description: { type: "string" },
-            indications: { type: "string" },
-            contraindications: { type: "string" },
-            side_effects: { type: "string" },
-            interactions: { type: "string" },
-            pregnancy_category: { type: "string" },
-            requires_prescription: { type: "boolean" },
-            image_url: {
-                type: "array",
-                items: {
-                    type: "object",
-                    properties: {
-                        url: { type: "string" },
-                        publicId: { type: "string" }
-                    }
-                }
-            }
+            id: { type: "string" }
         }
     },
     response: {
         200: MedicationSchema,
-        400: { type: "object", properties: { error: { type: "string" } } },
-        403: { type: "object", properties: { error: { type: "string" } } },
         404: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
     }
@@ -168,6 +189,14 @@ export const updateMedicationSchema = {
 export const deleteMedicationSchema = {
     description: "Delete a medication record",
     tags: ["Medications"],
+    params: {
+        type: "object",
+        required: ["id", "organization_id"],
+        properties: {
+            id: { type: "string" },
+            organization_id: { type: "string" }
+        }
+    },
     response: {
         204: { type: "null" },
         400: { type: "object", properties: { error: { type: "string" } } },

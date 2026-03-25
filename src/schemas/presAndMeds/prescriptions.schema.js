@@ -28,12 +28,19 @@ export const PrescriptionSchema = {
 export const createPrescriptionSchema = {
     description: "Create a new prescription",
     tags: ["Prescriptions"],
+    params: {
+        type: "object",
+        required: ["patient_id"],
+        properties: {
+            patient_id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
-        required: ["consultation_id", "patient_id", "prescription_date"],
+        additionalProperties: false,
+        required: ["consultation_id"],
         properties: {
             consultation_id: { type: "string" },
-            patient_id: { type: "string" },
             prescription_date: { type: "string", format: "date-time" },
             prescription_number: { type: "string" },
             notes_for_pharmacist: { type: "string" },
@@ -53,6 +60,13 @@ export const createPrescriptionSchema = {
 export const getPrescriptionsSchema = {
     description: "Retrieve all prescriptions for a patient",
     tags: ["Prescriptions"],
+    params: {
+        type: "object",
+        required: ["patient_id"],
+        properties: {
+            patient_id: { type: "string" }
+        }
+    },
     response: {
         200: {
             type: "array",
@@ -68,6 +82,14 @@ export const getPrescriptionsSchema = {
 export const getPrescriptionByIdSchema = {
     description: "Retrieve a single prescription by ID",
     tags: ["Prescriptions"],
+    params: {
+        type: "object",
+        required: ["id", "patient_id"],
+        properties: {
+            id: { type: "string" },
+            patient_id: { type: "string" }
+        }
+    },
     response: {
         200: PrescriptionSchema,
         403: { type: "object", properties: { error: { type: "string" } } },
@@ -80,8 +102,17 @@ export const getPrescriptionByIdSchema = {
 export const updatePrescriptionSchema = {
     description: "Update an existing prescription",
     tags: ["Prescriptions"],
+    params: {
+        type: "object",
+        required: ["patient_id", "id"],
+        properties: {
+            patient_id: { type: "string" },
+            id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
             consultation_id: { type: "string" },
             patient_id: { type: "string" },
@@ -105,6 +136,14 @@ export const updatePrescriptionSchema = {
 export const deletePrescriptionSchema = {
     description: "Delete a prescription",
     tags: ["Prescriptions"],
+    params: {
+        type: "object",
+        required: ["patient_id", "id"],
+        properties: {
+            patient_id: { type: "string" },
+            id: { type: "string" }
+        }
+    },
     response: {
         204: { type: "null" },
         403: { type: "object", properties: { error: { type: "string" } } },
@@ -117,6 +156,14 @@ export const deletePrescriptionSchema = {
 export const verifyPrescriptionSchema = {
     description: "Pharmacist verification of a prescription",
     tags: ["Prescriptions"],
+    params: {
+        type: "object",
+        required: ["patient_id", "id"],
+        properties: {
+            patient_id: { type: "string" },
+            id: { type: "string" }
+        }
+    },
     response: {
         200: PrescriptionSchema,
         400: { type: "object", properties: { error: { type: "string" } } },

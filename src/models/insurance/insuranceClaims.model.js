@@ -27,7 +27,7 @@ const insuranceClaimSchema = new mongoose.Schema({
 
     patient_id: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "PatientProfile", // foreign key reference to PatientProfile model
+        ref: "User", // foreign key reference to User model
         required: true,
         index: true
     },

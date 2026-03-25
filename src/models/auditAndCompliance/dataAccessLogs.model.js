@@ -48,7 +48,7 @@ const dataAccessLogSchema = new mongoose.Schema({
     failure_reason: {
         type: String,
         default: null
-    }
+    },
 
     // session_id: {
     //     type: String,
@@ -82,10 +82,10 @@ const dataAccessLogSchema = new mongoose.Schema({
     //     required: true
     // },
 
-    // access_reason: {
-    //     type: String,
-    //     default: null
-    // },
+    action: {
+        type: String,
+        default: null
+    },
 
 }, { timestamps: true }); // explicit access_timestamp field
 

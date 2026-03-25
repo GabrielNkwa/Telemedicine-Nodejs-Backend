@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Your Order Confirmation</title>
+  <style>
+    body { 
+      font-family: Arial, sans-serif; 
+      background-color: #f4f4f4; 
+      padding: 20px; 
+    }
+    
+    .container { 
+      max-width: 850px;   /* wider container */
+      margin: auto; 
+      background-color: #fff; 
+      padding: 20px;      /* reduced padding */
+      border-radius: 8px; 
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1); 
+    }
+
+    h2 { 
+      color: #080404; 
+      font-size: 18px;    /* slightly smaller heading */
+    }
+
+    table { 
+      width: 100%; 
+      border-collapse: collapse; 
+      margin-top: 20px; 
+      table-layout: fixed; 
+    }
+
+    th, td { 
+      border: 1px solid #ddd; 
+      padding: 8px;              /* reduced padding */
+      text-align: center; 
+      font-size: 12px;           /* smaller font size */
+      word-wrap: break-word; 
+    }
+
+    th { 
+      background-color: #007bff; 
+      color: #fff; 
+    }
+
+    /* Balanced column widths */
+    th:nth-child(1), td:nth-child(1) { width: 12%; }  /* Image */
+    th:nth-child(2), td:nth-child(2) { width: 38%; }  /* Product */
+    th:nth-child(3), td:nth-child(3) { width: 10%; }  /* Qty */
+    th:nth-child(4), td:nth-child(4) { width: 20%; }  /* Unit Price */
+    th:nth-child(5), td:nth-child(5) { width: 20%; }  /* Total */
+
+    .summary { 
+      margin-top: 20px; 
+      width: 100%; 
+      border-collapse: collapse;
+    }
+    
+    .summary td { 
+      text-align: right; 
+      padding: 6px; 
+      font-size: 12px; 
+      word-wrap: break-word;
+    }
+    
+    .footer { 
+      font-size: 12px; 
+      color: #999; 
+      margin-top: 30px; 
+      text-align: center;
+    }
+    
+    img { 
+      max-width: 50px; 
+      max-height: 50px; 
+      border-radius: 5px; 
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Hi {{userName}}, thank you for your order!</h2>
+    <p style="font-size: 13px;">Your order number is <strong>{{orderNumber}}</strong>.</p>
+    <p style="font-size: 13px;">Order Date: <strong>{{orderDate}}</strong></p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Image</th>
+          <th>Product</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{orderRows}}
+      </tbody>
+    </table>
+
+    <table class="summary">
+      <tr>
+        <td>Subtotal:</td>
+        <td>₦{{subtotal}}</td>
+      </tr>
+      <tr>
+        <td>Tax (VAT):</td>
+        <td>₦{{tax}}</td>
+      </tr>
+      <tr>
+        <td>Delivery Fee:</td>
+        <td>₦{{deliveryFee}}</td>
+      </tr>
+      <tr>
+        <td>Discount:</td>
+        <td>-₦{{discount}}</td>
+      </tr>
+      <tr>
+        <td><strong>Order Total:</strong></td>
+        <td><strong>₦{{orderTotal}}</strong></td>
+      </tr>
+    </table>
+
+    <p class="footer">
+      We’ll notify you once your order is ready for delivery or pickup.<br>
+      Thanks,<br>The Marcusina Tele-Medicine Team
+    </p>
+  </div>
+</body>
+</html>

@@ -35,7 +35,7 @@ function pickFields(source, allowed) {
 // Create a new medication
 export async function createMedication(request, reply) {
   try {
-    const userId = request.user.id;
+    const userId = request.user._id;
     const { organization_id } = request.body;
 
     if (!organization_id) {
@@ -49,7 +49,8 @@ export async function createMedication(request, reply) {
 
     const org_member = await OrganizationMember.findOne({ 
       organization_id: organization_id,
-      user_id: userId 
+      user_id: userId,
+      status: "active" 
     })
 
     if (!org_owner) {
@@ -92,17 +93,14 @@ export async function createMedication(request, reply) {
 // Update medication with ownership check
 export async function updateMedication(request, reply) {
   try {
-    const userId = request.user.id;
+    const userId = request.user._id;
     const { id } = request.params;
 
     if (!id) {
       return reply.code(400).send({ error: "Missing required field: medication id" })
     }
 
-    const orgId =
-      request.organization_id ||
-      request.params.organization_id ||
-      request.body?.organization_id;
+    const orgId = request.params.organization_id; 
 
     if (!orgId) {
       return reply.code(400).send({ error: "Missing required field: organization_id" });
@@ -115,7 +113,8 @@ export async function updateMedication(request, reply) {
 
     const org_member = await OrganizationMember.findOne({
       organization_id: orgId,
-      user_id: userId
+      user_id: userId,
+      status: "active"
     });
 
     if (!org_owner) {
@@ -125,7 +124,7 @@ export async function updateMedication(request, reply) {
     }
 
     const medication = await Medication.findOne({
-        medication_id: id,
+        _id: id,
         organization_id: orgId
     });
 
@@ -229,7 +228,8 @@ export async function getMedications(request, reply) {
 // Get medication by ID
 export async function getMedicationById(request, reply) {
     try {
-        const medication = await Medication.findOne({ medication_id: request.params.id });
+      const id = request.params.id;
+        const medication = await Medication.findById(id);
         if (!medication) {
             return reply.code(404).send({ error: "medication not found" });
         }
@@ -243,17 +243,14 @@ export async function getMedicationById(request, reply) {
 // Delete medication with ownership check
 export async function deleteMedication(request, reply) {
   try {
-    const userId = request.user.id;
+    const userId = request.user._id;
     const { id } = request.params;
 
     if (!id) {
       return reply.code(400).send({ error: "Missing required field: medication id" })
     }
 
-    const orgId =
-      request.organization_id ||
-      request.params.organization_id ||
-      request.body?.organization_id;
+    const orgId = request.params.organization_id;
 
     if (!orgId) {
       return reply.code(400).send({ error: "Missing required field: organization_id" });
@@ -266,7 +263,8 @@ export async function deleteMedication(request, reply) {
 
     const org_member = await OrganizationMember.findOne({
       organization_id: orgId,
-      user_id: userId
+      user_id: userId,
+      status: "active"
     });
 
     if (!org_owner) {
@@ -276,7 +274,7 @@ export async function deleteMedication(request, reply) {
     }
 
     const medication = await Medication.findOne({
-      medication_id: id,
+      _id: id,
       organization_id: orgId
     });
 

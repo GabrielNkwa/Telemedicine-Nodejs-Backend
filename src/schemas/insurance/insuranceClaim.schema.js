@@ -19,6 +19,7 @@ export const createClaimSchema = {
     tags: ["Insurance Claims"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["provider_id", "appointment_id", "patient_id", "insurance_provider_id"],
         properties: {
         provider_id: { type: "string" },
@@ -79,6 +80,8 @@ export const updateClaimStatusSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
+        required: ["claim_status"],
         properties: {
         claim_status: { type: "string", enum: ["pending", "approved", "denied", "processing"] }
         }

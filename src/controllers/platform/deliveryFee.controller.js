@@ -1,5 +1,6 @@
 import DeliveryFee from "../../models/platform/deliveryFee.model.js";
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 /**
  * Get current delivery fee
@@ -25,10 +26,8 @@ export const updateDeliveryFee = async (request, reply) => {
         const { newFee } = request.body;
         const userId = request.user?._id;
 
-        const admin = await AdminProfile.findOne({ user_id: userId });
-        if (!admin || !admin.permissions.includes("update_delivery_fee")) {
-            return reply.code(403).send({ error: "Not authorized to update delivery fee." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin"], "update_delivery_fee");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
         let feeDoc = await DeliveryFee.findOne({ is_active: true }).sort({ createdAt: -1 });
         if (!feeDoc) {

@@ -9,79 +9,136 @@ import checkAdminRole from "../../middleware/isAdmin.middleware.js"
 import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import {checkNurseRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js"
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+import * as nurseProfileSchema from "../../schemas/userProfiles/nurseProfile.schema.js"
+
+async function invalidateNurseProfileCaches(redis) {
+  const stream = redis.scanStream({ match: "nurseProfile:all:*" });
+  const keys = [];
+  for await (const resultKeys of stream) {
+    keys.push(...resultKeys);
+  }
+  if (keys.length > 0) {
+    await redis.del(keys);
+  }
+}
 
 async function nurseProfileRoutes(fastify, option) {
     const redis = option.redis;
 
-    fastify.post("/nurse-profile/create", {preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole, dataAccessLogger ]}, 
+    fastify.post("/profiles/nurse/create", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole, dataAccessLogger ],
+        schema: nurseProfileSchema.createNurseProfileSchema
+    }, 
         async (request, reply) => {
-            await redis.del(`nurseProfile:${request.user._id}`)
-            await redis.del(`nurseProfile:all`)
-            return createNurseProfile(request, reply)
+            const result = await createNurseProfile(request, reply)
+            try {
+                await redis.del(`nurseProfile:${request.user._id}`)
+                await redis.del(`nurseProfile:all`)
+                await invalidateNurseProfileCaches(redis)
+            } catch (err) {
+                request.log.warn({ err }, "Failed to invalidate nurse profile caches");
+            }
+            return result;
         }
     );
 
-    fastify.get("/nurse-profile/all", {preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]}, 
-        async (request, reply) => {
-            const cacheKey = `nurseProfile:all`;
+    // LIST Nurse Profiles (cache enabled, paginated)
+    fastify.get("/profiles/nurse/all", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: nurseProfileSchema.getNursesProfileSchema
+    }, async (request, reply) => {
+        const page = request.query.page || 1;
+        const limit = request.query.limit || 10;
+        const cacheKey = `nurseProfile:all:${page}_${limit}`;
 
-            // try cache first
-            const cacheNursesProfile = await redis.get(cacheKey);
-            if (cacheNursesProfile) {
-                console.log("============================ CACHED Nurses PROFILES ==============================");
-                console.log(JSON.parse(cacheNursesProfile));
-                return reply.code(200).send(JSON.parse(cacheNursesProfile));
-            }
+        let cachedNursesProfile;
+        try {
+            cachedNursesProfile = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
 
-            // otherwise fetch from DB
-            const nursesProfile = await getNursesProfile(request, reply);
-            if (!nursesProfile) return;
-            // cache for 1 hour
+        if (cachedNursesProfile) {
+            request.log.debug({ cacheKey }, "Cache hit for nurses profiles list");
+            return reply.code(200).send(JSON.parse(cachedNursesProfile));
+        }
+
+        const nursesProfile = await getNursesProfile(request, reply);
+        if (reply.sent || !nursesProfile) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(nursesProfile), "EX", 3600);
-            console.log("============================ DB Nurses PROFILES ==============================");
-            console.log(nursesProfile);
-
-            return nursesProfile;
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
-    )
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
-    fastify.get("/nurse-profile/:userId", {preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger ]}, 
-        async (request, reply) => {
-            const cacheKey = `nurseProfile:${request.params.userId}`;
+        return nursesProfile;
+    });
 
-            // try cache first
-            const cacheNurseProfile = await redis.get(cacheKey);
-            if (cacheNurseProfile) {
-                console.log("============================ CACHED Nurse PROFILE ==============================");
-                console.log(JSON.parse(cacheNurseProfile));
-                return reply.code(200).send(JSON.parse(cacheNurseProfile));
-            }
+    // GET Nurse Profile by User ID (cache enabled)
+    fastify.get("/profiles/nurse/:user_id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+        schema: nurseProfileSchema.getNurseProfileSchema
+    }, async (request, reply) => {
+        const cacheKey = `nurseProfile:${request.params.user_id}`;
 
-            // otherwise fetch from DB
-            const nurseProfile = await getNurseProfile(request, reply);
-            if (!nurseProfile) return;
-            // cache for 1 hour
+        let cachedNurseProfile;
+        try {
+            cachedNurseProfile = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
+        if (cachedNurseProfile) {
+            request.log.debug({ cacheKey }, "Cache hit for nurse profile by ID");
+            return reply.code(200).send(JSON.parse(cachedNurseProfile));
+        }
+
+        const nurseProfile = await getNurseProfile(request, reply);
+        if (reply.sent || !nurseProfile) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(nurseProfile), "EX", 3600);
-            console.log("============================ DB Nurse PROFILE ==============================");
-            console.log(nurseProfile);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
-            return nurseProfile;
+        return nurseProfile;
+    });
+
+    fastify.put("/profiles/nurse/:user_id", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole, dataAccessLogger ],
+        schema: nurseProfileSchema.updateNurseProfileSchema
+    }, 
+        async (request, reply) => {
+            const result = await updateNurseProfile(request, reply);
+            try {
+                await redis.del(`nurseProfile:${request.params.user_id}`)
+                await redis.del(`nurseProfile:all`)
+                await invalidateNurseProfileCaches(redis)
+            } catch (err) {
+                request.log.warn({ err }, "Failed to invalidate nurse profile update caches");
+            }
+            return result;
         }
     );
 
-    fastify.put("/nurse-profile/:user_id", {preHandler: [fastify.authenticate, checkUserProfile, checkNurseRole, dataAccessLogger ]}, 
+    fastify.put("/profiles/nurse/:user_id/verify", {
+        preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger ],
+        schema: nurseProfileSchema.verifyNurseProfileSchema
+    }, 
         async (request, reply) => {
-            await redis.del(`nurseProfile:${request.params.user_id}`)
-            await redis.del(`nurseProfile:all`)
-            return updateNurseProfile(request, reply);
-        }
-    );
-
-    fastify.put("/nurse-profile/:user_id/verify", {preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger ]}, 
-        async (request, reply) => {
-            await redis.del(`nurseProfile:${request.params.user_id}`);
-            await redis.del(`nurseProfile:all`)
-            return verifyNurseProfile(request, reply);
+            const result = await verifyNurseProfile(request, reply);
+            try {
+                await redis.del(`nurseProfile:${request.params.user_id}`);
+                await redis.del(`nurseProfile:all`)
+                await invalidateNurseProfileCaches(redis)
+            } catch (err) {
+                request.log.warn({ err }, "Failed to invalidate nurse profile caches");
+            }
+            return result;
         }
     );
 }

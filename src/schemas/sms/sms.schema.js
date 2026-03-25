@@ -16,6 +16,7 @@ export const addPhoneNumberSchema = {
   tags: ["SMS Verification"],
   body: {
     type: "object",
+    additionalProperties: false,
     required: ["phone_number"],
     properties: {
       phone_number: { type: "string", minLength: 10 }
@@ -25,7 +26,8 @@ export const addPhoneNumberSchema = {
     201: {
       type: "object",
       properties: {
-        message: { type: "string" }
+        message: { type: "string" },
+        sid: { type: "string" }
       }
     },
     400: { type: "object", properties: { error: { type: "string" } } },
@@ -41,6 +43,7 @@ export const updatePhoneNumberSchema = {
   tags: ["SMS Verification"],
   body: {
     type: "object",
+    additionalProperties: false,
     required: ["phone_number"],
     properties: {
       phone_number: { type: "string", minLength: 10 }
@@ -50,7 +53,8 @@ export const updatePhoneNumberSchema = {
     200: {
       type: "object",
       properties: {
-        message: { type: "string" }
+        message: { type: "string" },
+        sid: { type: "string" }
       }
     },
     400: { type: "object", properties: { error: { type: "string" } } },
@@ -66,6 +70,7 @@ export const verifyPhoneNumberSchema = {
   tags: ["SMS Verification"],
   body: {
     type: "object",
+    additionalProperties: false,
     required: ["phone_number"],
     properties: {
       phone_number: { type: "string", minLength: 10 }
@@ -91,6 +96,7 @@ export const confirmPhoneVerificationSchema = {
   tags: ["SMS Verification"],
   body: {
     type: "object",
+    additionalProperties: false,
     required: ["code"],
     properties: {
       code: { type: "string", minLength: 4 }

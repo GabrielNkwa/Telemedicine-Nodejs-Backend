@@ -39,6 +39,7 @@ export const upsertDiscountSchema = {
     tags: ["Platform - Discounts"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["code", "discount_type", "value"],
         properties: {
         code: { type: "string" },
@@ -47,6 +48,16 @@ export const upsertDiscountSchema = {
         value: { type: "number", minimum: 0 },
         start_date: { type: "string", format: "date-time" },
         end_date: { type: "string", format: "date-time" }
+        },
+        if: {
+        properties: {
+            discount_type: { const: "percentage" }
+        }
+        },
+        then: {
+        properties: {
+            value: { type: "number", minimum: 0, maximum: 100 }
+        }
         }
     },
     response: {

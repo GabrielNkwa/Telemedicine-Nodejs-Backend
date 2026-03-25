@@ -1,4 +1,5 @@
 import Appointment from "../../models/appointments/appointments.model.js";
+import { isValidObjectId } from "mongoose";
 
 // Create appointment
 export async function createAppointment(request, reply) {
@@ -22,7 +23,7 @@ export async function createAppointment(request, reply) {
     });
 
     await appointment.save();
-    reply.code(201).send(appointment);
+    return reply.code(201).send(appointment);
   } catch (err) {
     reply.code(500).send({ error: "Server error" });
   }
@@ -53,11 +54,16 @@ export async function getAllUserAppointments(request, reply) {
   }
 }
 
-
 // Get appointment
 export async function getAppointment(request, reply) {
   try {
-    const appointment = await Appointment.findOne({ appointment_id: request.params.id })
+    const { id } = request.params;
+
+    if (!isValidObjectId(id)) {
+      return reply.code(400).send({ error: "Invalid appointment id" });
+    }
+
+    const appointment = await Appointment.findById(id)
       .populate("scheduler_id")
       .populate("provider_id")
     //   .populate("organization_id");
@@ -73,11 +79,15 @@ export async function getAppointment(request, reply) {
 // Update appointment with role-based restrictions
 export async function updateAppointment(request, reply) {
   const userId = request.user._id;
-  const { appointment_id } = request.params;
+  const { id } = request.params;
   const updateData = request.body;
 
   try {
-    const appointment = await Appointment.findOne({ appointment_id });
+    if (!isValidObjectId(id)) {
+      return reply.code(400).send({ error: "Invalid appointment id" });
+    }
+    
+    const appointment = await Appointment.findById(id);
     if (!appointment) {
       return reply.code(404).send({ error: "Appointment not found" });
     }
@@ -90,7 +100,7 @@ export async function updateAppointment(request, reply) {
       allowedFields = ["consultation_reason", "appointment_type", "scheduled_start_time", "scheduled_end_time"];
     } else if (appointment.provider_id.toString() === userId.toString()) {
       // Provider allowed fields
-      allowedFields = ["status", "cancellation_reason", "location_address", "preffered_start_time", "preffered_end_time"];
+      allowedFields = ["status", "cancellation_reason", "location_address", "preferred_start_time", "preferred_end_time"];
     } else {
       return reply.code(403).send({ error: "Forbidden: You cannot update this appointment" });
     }
@@ -107,12 +117,12 @@ export async function updateAppointment(request, reply) {
     filteredUpdate.updated_at = Date.now();
 
     const updatedAppointment = await Appointment.findOneAndUpdate(
-      { appointment_id },
+      { _id: id },
       filteredUpdate,
       { new: true }
     );
 
-    reply.send(updatedAppointment);
+    return reply.send(updatedAppointment);
   } catch (err) {
     reply.code(500).send({ error: "Server error" });
   }
@@ -122,10 +132,16 @@ export async function updateAppointment(request, reply) {
 export async function deleteAppointment(request, reply) {
   try {
     const userId = request.user._id;
-    const appointment = await Appointment.findOneAndDelete({ appointment_id: request.params.id, scheduler_id: userId });
+    const { id } = request.params;
+
+    if (!isValidObjectId(id)) {
+      return reply.code(400).send({ error: "Invalid appointment id" });
+    }
+
+    const appointment = await Appointment.findOneAndDelete({ _id: id, scheduler_id: userId });
     if (!appointment) return reply.code(404).send({ error: "Appointment not found" });
 
-    reply.send({ message: "Appointment deleted successfully" });
+    return reply.send({ message: "Appointment deleted successfully" });
   } catch (err) {
     reply.code(500).send({ error: "Server error" });
   }

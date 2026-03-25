@@ -100,13 +100,6 @@ const notificationSchema = new mongoose.Schema({
 
 }, { timestamps: false }); // explicit created_at field
 
-// Indexes
-notificationSchema.index({ user_id: 1 });
-notificationSchema.index({ notification_type: 1 });
-notificationSchema.index({ is_read: 1 });
-notificationSchema.index({ priority: 1 });
-notificationSchema.index({ created_at: 1 });
-
 // Composite index
 notificationSchema.index({ user_id: 1, is_read: 1 });
 

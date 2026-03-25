@@ -97,3 +97,46 @@ export const getDataAccessLogsByUserIdSchema = {
         500: { type: "object", properties: { message: { type: "string" } } }
     }
 };
+
+// GET /audit/my-data-access-logs
+export const getUserDataAccessLogsSchema = {
+    description: "Retrieve data access logs for the authenticated user with filters and pagination",
+    tags: ["Data Access Logs"],
+    querystring: {
+        type: "object",
+        properties: {
+        success: { type: "boolean", description: "Filter by success/failure" },
+        method: { type: "string", description: "HTTP method filter (GET, POST...)" },
+        startDate: { type: "string", format: "date", description: "Start date filter" },
+        endDate: { type: "string", format: "date", description: "End date filter" },
+        page: { type: "integer", minimum: 1, default: 1 },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
+        }
+    },
+    response: {
+        200: {
+            type: "object",
+            properties: {
+                page: { type: "integer" },
+                limit: { type: "integer" },
+                total: { type: "integer" },
+                logs: {
+                type: "array",
+                items: {
+                    type: "object",
+                    properties: {
+                    access_log_id: { type: "string" },
+                    accessed_by: { type: "string" },
+                    ip_address: { type: "string" },
+                    success: { type: "boolean" },
+                    action: { type: "string" },
+                    createdAt: { type: "string", format: "date-time" }
+                    }
+                }
+                }
+            }
+        },
+        500: { type: "object", properties: { message: { type: "string" } } }
+    }
+};
+

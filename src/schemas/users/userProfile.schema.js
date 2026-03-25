@@ -47,35 +47,43 @@ export const createProfileSchema = {
     description: "Create a new user profile",
     tags: ["User Profile"],
     body: {
-        type: "object",
-        required: [
-        "first_name",
-        "last_name",
-        "date_of_birth",
-        "gender",
-        "bio",
-        "location_country",
-        "location_state",
-        "location_city",
-        "location_address",
-        "postal_code",
-        "preferred_language",
-        "timezone"
-        ],
-        properties: {
-        first_name: { type: "string" },
-        last_name: { type: "string" },
-        middle_name: { type: "string" },
-        date_of_birth: { type: "string", format: "date" },
-        gender: { type: "string" },
-        bio: { type: "string" },
-        location_country: { type: "string" },
-        location_state: { type: "string" },
-        location_city: { type: "string" },
-        location_address: { type: "string" },
-        postal_code: { type: "string" },
-        preferred_language: { type: "string" },
-        timezone: { type: "string" }
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            required: [
+                "first_name",
+                "last_name",
+                "date_of_birth",
+                "gender",
+                "bio",
+                "location_country",
+                "location_state",
+                "location_city",
+                "location_address",
+                "postal_code",
+                "preferred_language",
+                "timezone"
+            ],
+            properties: {
+                first_name: { type: "string" },
+                last_name: { type: "string" },
+                middle_name: { type: "string" },
+                date_of_birth: { type: "string", format: "date" },
+                gender: { type: "string" },
+                bio: { type: "string" },
+                location_country: { type: "string" },
+                location_state: { type: "string" },
+                location_city: { type: "string" },
+                location_address: { type: "string" },
+                postal_code: { type: "string" },
+                preferred_language: { type: "string" },
+                timezone: { type: "string" },
+                profile_picture: { type: "string", format: "binary" } // file upload field
+            }
+            }
+        }
         }
     },
     response: {
@@ -87,7 +95,14 @@ export const createProfileSchema = {
             data: UserProfileSchema
         }
         },
-        400: { type: "object", properties: { success: { type: "boolean" }, message: { type: "string" }, missingFields: { type: "array", items: { type: "string" } } } },
+        400: {
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: { type: "string" },
+            missingFields: { type: "array", items: { type: "string" } }
+        }
+        },
         500: { type: "object", properties: { success: { type: "boolean" }, message: { type: "string" } } }
     }
 };
@@ -97,21 +112,29 @@ export const updateProfileSchema = {
     description: "Update an existing user profile",
     tags: ["User Profile"],
     body: {
-        type: "object",
-        properties: {
-        first_name: { type: "string" },
-        last_name: { type: "string" },
-        middle_name: { type: "string" },
-        date_of_birth: { type: "string", format: "date" },
-        gender: { type: "string" },
-        bio: { type: "string" },
-        location_country: { type: "string" },
-        location_state: { type: "string" },
-        location_city: { type: "string" },
-        location_address: { type: "string" },
-        postal_code: { type: "string" },
-        preferred_language: { type: "string" },
-        timezone: { type: "string" }
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+                first_name: { type: "string" },
+                last_name: { type: "string" },
+                middle_name: { type: "string" },
+                date_of_birth: { type: "string", format: "date" },
+                gender: { type: "string" },
+                bio: { type: "string" },
+                location_country: { type: "string" },
+                location_state: { type: "string" },
+                location_city: { type: "string" },
+                location_address: { type: "string" },
+                postal_code: { type: "string" },
+                preferred_language: { type: "string" },
+                timezone: { type: "string" },
+                profile_picture: { type: "string", format: "binary" } // file upload field
+            }
+            }
+        }
         }
     },
     response: {

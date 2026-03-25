@@ -1,5 +1,5 @@
 import Discount from "../../models/platform/discount.model.js";
-import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 /**
  * Get active discount by code
@@ -27,11 +27,9 @@ export const upsertDiscount = async (request, reply) => {
         const { code, description, discount_type, value, start_date, end_date } = request.body;
         const userId = request.user?._id;
 
-        const admin = await AdminProfile.findOne({ user_id: userId });
-        if (!admin || !admin.permissions.includes("manage_discounts")) {
-            return reply.code(403).send({ error: "Not authorized to manage discounts." });
-        }
-
+        const check = await checkAdminPermission(userId, ["super_admin"], "manage_discounts");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
+        
         let discountDoc = await Discount.findOne({ code });
         if (!discountDoc) {
             discountDoc = await Discount.create({
@@ -70,10 +68,8 @@ export const deactivateDiscount = async (request, reply) => {
         const { code } = request.params;
         const userId = request.user?._id;
 
-        const admin = await AdminProfile.findOne({ user_id: userId });
-        if (!admin || !admin.permissions.includes("manage_discounts")) {
-            return reply.code(403).send({ error: "Not authorized to deactivate discounts." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin"], "manage_discounts");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
         const discountDoc = await Discount.findOne({ code });
         if (!discountDoc) {

@@ -9,79 +9,136 @@ import checkUserProfile from "../../middleware/userProfile.middleware.js"
 import checkAdminRole from "../../middleware/isAdmin.middleware.js";
 import {checkDoctorRole, checkActiveRole} from "../../middleware/roleStatus.middleware.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
+import * as doctorProfileSchema from "../../schemas/userProfiles/doctorProfile.schema.js"
+
+async function invalidateDoctorProfileCaches(redis) {
+  const stream = redis.scanStream({ match: "doctorProfile:all:*" });
+  const keys = [];
+  for await (const resultKeys of stream) {
+    keys.push(...resultKeys);
+  }
+  if (keys.length > 0) {
+    await redis.del(keys);
+  }
+}
 
 async function doctorProfileRoutes(fastify, option) {
   const redis = option.redis;
   
-  fastify.post("/doctor-profile/create", { preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole, dataAccessLogger] }, 
+  fastify.post("/profiles/doctor/create", { 
+    preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole, dataAccessLogger], 
+    schema: doctorProfileSchema.createDoctorProfileSchema
+  }, 
     async (request, reply) => {
-      await redis.del(`doctorProfile:${request.user._id}`)
-      await redis.del(`doctorProfile:all`)
-      return createDoctorProfile(request, reply);
+      const result = await createDoctorProfile(request, reply);
+      try {
+        await redis.del(`doctorProfile:${request.user._id}`)
+        await redis.del(`doctorProfile:all`)
+        await invalidateDoctorProfileCaches(redis)
+      } catch (err) {
+        request.log.warn({ err }, "Failed to invalidate doctor profile caches");
+      }
+      return result;
     }
   );
 
-  fastify.get("/doctor-profile/all", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]}, 
-    async (request, reply) => {
-      const cacheKey = `doctorProfile:all`
+  // LIST Doctor Profiles (cache enabled, paginated)
+  fastify.get("/profiles/doctor/all", {
+      preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+      schema: doctorProfileSchema.getDoctorsProfileSchema
+  }, async (request, reply) => {
+      const page = parseInt(request.query.page, 10) || 1;
+      const limit = Math.min(parseInt(request.query.limit, 10) || 10, 100);
+      const cacheKey = `doctorProfile:all:${page}_${limit}`;
 
-      // Try cache first
-      const cacheDoctorsProfile = await redis.get(cacheKey);
-      if (cacheDoctorsProfile) {
-        console.log("============================ CACHED Doctors PROFILES ==============================");
-        console.log(JSON.parse(cacheDoctorsProfile));
-        return reply.code(200).send(JSON.parse(cacheDoctorsProfile));
+      let cachedDoctorsProfile;
+      try {
+          cachedDoctorsProfile = await redis.get(cacheKey);
+      } catch (err) {
+          request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
       }
 
-      // otherwise fetch from DB
+      if (cachedDoctorsProfile) {
+          request.log.debug({ cacheKey }, "Cache hit for doctors profiles list");
+          return reply.code(200).send(JSON.parse(cachedDoctorsProfile));
+      }
+
       const doctorsProfile = await getDoctorsProfile(request, reply);
-      if (!doctorsProfile) return;
-      //Cache for 1 hour
-      await redis.set(cacheKey, JSON.stringify(doctorsProfile), "EX", 3600);
-      console.log("============================ DB Doctors PROFILES ==============================");
-      console.log(doctorsProfile);
+      if (reply.sent || !doctorsProfile) return;
+
+      try {
+          await redis.set(cacheKey, JSON.stringify(doctorsProfile), "EX", 3600);
+      } catch (err) {
+          request.log.warn({ err, cacheKey }, "Redis SET failed");
+      }
+      request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
       return doctorsProfile;
-    }
-  )
+  });
 
-  fastify.get("/doctor-profile/:userId", { preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger]}, 
-    async (request, reply) => {
-      const cacheKey = `doctorProfile:${request.params.userId}`;
+  // GET Doctor Profile by User ID (cache enabled)
+  fastify.get("/profiles/doctor/:user_id", {
+      preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
+      schema: doctorProfileSchema.getDoctorProfileSchema
+  }, async (request, reply) => {
+      const cacheKey = `doctorProfile:${request.params.user_id}`;
 
-      // Try cache first
-      const cacheDoctorProfile = await redis.get(cacheKey);
-      if (cacheDoctorProfile) {
-        console.log("============================ CACHED Doctor PROFILE ==============================");
-        console.log(JSON.parse(cacheDoctorProfile));
-        return reply.code(200).send(JSON.parse(cacheDoctorProfile));
+      let cachedDoctorProfile;
+      try {
+          cachedDoctorProfile = await redis.get(cacheKey);
+      } catch (err) {
+          request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
       }
 
-      // otherwise fetch from DB
+      if (cachedDoctorProfile) {
+          request.log.debug({ cacheKey }, "Cache hit for doctor profile by ID");
+          return reply.code(200).send(JSON.parse(cachedDoctorProfile));
+      }
+
       const doctorProfile = await getDoctorProfile(request, reply);
-      if (!doctorProfile) return;
-      //Cache for 1 hour
-      await redis.set(cacheKey, JSON.stringify(doctorProfile), "EX", 3600);
-      console.log("============================ DB Doctor PROFILE ==============================");
-      console.log(doctorProfile);
+      if (reply.sent || !doctorProfile) return;
+
+      try {
+          await redis.set(cacheKey, JSON.stringify(doctorProfile), "EX", 3600);
+      } catch (err) {
+          request.log.warn({ err, cacheKey }, "Redis SET failed");
+      }
+      request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
 
       return doctorProfile;
+  });
+
+  fastify.put("/profiles/doctor/:user_id/update",{ 
+    preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole, dataAccessLogger],
+    schema: doctorProfileSchema.updateDoctorProfileSchema
+  }, 
+    async (request, reply) => {
+      const result = await updateDoctorProfile(request, reply);
+      try {
+        await redis.del(`doctorProfile:${request.params.user_id}`)
+        await redis.del(`doctorProfile:all`)
+        await invalidateDoctorProfileCaches(redis)
+      } catch (err) {
+        request.log.warn({ err }, "Failed to invalidate doctor profile caches");
+      }
+      return result;
     }
   );
 
-  fastify.put("/doctor-profile/:user_id/update",{ preHandler: [fastify.authenticate, checkUserProfile, checkDoctorRole, dataAccessLogger]}, 
+  fastify.put("/profiles/doctor/:user_id/verify", { 
+    preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger],
+    schema: doctorProfileSchema.verifyDoctorProfileSchema 
+  }, 
     async (request, reply) => {
-      await redis.del(`doctorProfile:${request.params.user_id}`)
-      await redis.del(`doctorProfile:all`)
-      return updateDoctorProfile(request, reply);
-    }
-  );
-
-  fastify.put("/doctor-profile/:user_id/verify", { preHandler: [fastify.authenticate, checkUserProfile, checkAdminRole, dataAccessLogger]}, 
-    async (request, reply) => {
-      await redis.del(`doctorProfile:${request.params.user_id}`)
-      await redis.del(`doctorProfile:all`)
-      return verifyDoctorProfile(request, reply);
+      const result = await verifyDoctorProfile(request, reply);
+      try {
+        await redis.del(`doctorProfile:${request.params.user_id}`)
+        await redis.del(`doctorProfile:all`)
+        await invalidateDoctorProfileCaches(redis)
+      } catch (err) {
+        request.log.warn({ err }, "Failed to invalidate doctor profile caches");
+      }
+      return result;
     }
   );
 }

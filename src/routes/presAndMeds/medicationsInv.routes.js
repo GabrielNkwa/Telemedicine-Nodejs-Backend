@@ -16,56 +16,79 @@ export default async function medicationInventoryRoutes(fastify, option) {
     const redis = option.redis;
 
     fastify.post("/medications/:organization_id/inventory/create", {
-        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, getOrgCheck, dataAccessLogger],
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: medicationsInvSchema.createInventorySchema
     }, async (request, reply) => {
-        await redis.del(`org:${request.params.organization_id}:inventory`);
-        return createInventory(request, reply);
+        const result = await createInventory(request, reply);
+        try {
+            await redis.del(`org:${request.params.organization_id}:inventory`);
+        } catch (err) {            
+            request.log.warn({ err, orgId: request.params.organization_id }, "Redis DEL failed for organization inventory cache");
+        }
+        return result;
     });
 
+    // LIST Inventories by Organization (cache enabled)
     fastify.get("/medications/:organization_id/inventory", {
-        preHandler: [fastify.authenticate, dataAccessLogger],
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: medicationsInvSchema.getInventoriesSchema
     }, async (request, reply) => {
         const cacheKey = `org:${request.params.organization_id}:inventory`;
 
-        const cachedInv = await redis.get(cacheKey);
+        let cachedInv;
+        try {
+            cachedInv = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedInv) {
-            console.log("============================ CACHED INVENTORY ==============================");
-            console.log(JSON.parse(cachedInv));
+            request.log.debug({ cacheKey }, "Cache hit for organization inventory");
             return reply.code(200).send(JSON.parse(cachedInv));
         }
 
         const inventories = await getInventories(request, reply);
-        if (reply.sent) return;
-        if (inventories && inventories.length > 0) {
+        if (reply.sent || !inventories) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(inventories), "EX", 3600);
-            console.log("============================ DB INVENTORY ==============================");
-            console.log(inventories);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
-        
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return inventories;
     });
 
+    // GET Inventory Item by ID (cache enabled)
     fastify.get("/medications/:organization_id/inventory/:id", {
-        preHandler: [fastify.authenticate, dataAccessLogger],
+        preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: medicationsInvSchema.getInventoryByIdSchema
     }, async (request, reply) => {
-        const cacheKey = `inventory:${request.params.id}`;
+        const cacheKey = `org:${request.params.organization_id}:inventory:${request.params.id}`;
 
-        const cachedInv = await redis.get(cacheKey);
+        let cachedInv;
+        try {
+            cachedInv = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedInv) {
-            console.log("============================ CACHED INVENTORY ITEM ==============================");
-            console.log(JSON.parse(cachedInv));
+            request.log.debug({ cacheKey }, "Cache hit for inventory item");
             return reply.code(200).send(JSON.parse(cachedInv));
         }
 
         const inventory = await getInventoryById(request, reply);
-        if (!inventory) return;
-        
-        await redis.set(cacheKey, JSON.stringify(inventory), "EX", 3600);
-        console.log("============================ DB INVENTORY ITEM ==============================");
-        console.log(inventory);
+        if (reply.sent || !inventory) return;
+
+        try {
+            await redis.set(cacheKey, JSON.stringify(inventory), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return inventory;
     });
 
@@ -75,8 +98,12 @@ export default async function medicationInventoryRoutes(fastify, option) {
     }, async (request, reply) => {
         const result = await updateInventory(request, reply);
         if (reply.statusCode === 200) {
-            await redis.del(`inventory:${request.params.id}`);
-            await redis.del(`org:${request.params.organization_id}:inventory`);
+            try {
+                await redis.del(`org:${request.params.organization_id}:inventory:${request.params.id}`);
+                await redis.del(`org:${request.params.organization_id}:inventory`);
+            } catch (err) {
+                request.log.warn({ err, orgId: request.params.organization_id, inventoryId: request.params.id }, "Redis DEL failed for inventory cache");
+            }
         }
         return result;
     });
@@ -87,8 +114,12 @@ export default async function medicationInventoryRoutes(fastify, option) {
     }, async (request, reply) => {
         const result = await deleteInventory(request, reply);
         if (reply.statusCode === 204) {
-            await redis.del(`inventory:${request.params.id}`);
-            await redis.del(`org:${request.params.organization_id}:inventory`);
+            try {
+                await redis.del(`org:${request.params.organization_id}:inventory:${request.params.id}`);
+                await redis.del(`org:${request.params.organization_id}:inventory`);
+            } catch (err) {
+                request.log.warn({ err, orgId: request.params.organization_id, inventoryId: request.params.id }, "Redis DEL failed for inventory cache");
+            }
         }
         return result;
     });

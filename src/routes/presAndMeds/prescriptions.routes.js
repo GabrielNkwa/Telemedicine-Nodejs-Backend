@@ -18,89 +18,125 @@ export default async function prescriptionRoutes(fastify, option) {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: prescriptionsSchema.createPrescriptionSchema 
     }, async (request, reply) => {
-        await redis.del(`patient:${request.params.patient_id}:prescriptions`);
-        return createPrescription(request, reply);
+        const result = await createPrescription(request, reply);
+        try {
+            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+        } catch (err) {
+            request.log.warn({ err, patientId: request.params.patient_id }, "Redis DEL failed for patient prescriptions cache");
+        }
+        return result;
     });
 
+    // LIST Prescriptions by Patient (cache enabled)
     fastify.get("/patients/:patient_id/prescriptions", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: prescriptionsSchema.getPrescriptionsSchema 
+        schema: prescriptionsSchema.getPrescriptionsSchema
     }, async (request, reply) => {
         const cacheKey = `patient:${request.params.patient_id}:prescriptions`;
 
-        const cachedPrescriptions = await redis.get(cacheKey);
+        let cachedPrescriptions;
+        try {
+            cachedPrescriptions = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedPrescriptions) {
-            console.log("============================ CACHED PRESCRIPTIONS ==============================");
-            console.log(JSON.parse(cachedPrescriptions));
+            request.log.debug({ cacheKey }, "Cache hit for patient prescriptions");
             return reply.code(200).send(JSON.parse(cachedPrescriptions));
         }
 
         const prescriptions = await getPrescriptions(request, reply);
-        if (reply.sent) return;
-        if (prescriptions) {
+        if (reply.sent || !prescriptions) return;
+
+        try {
             await redis.set(cacheKey, JSON.stringify(prescriptions), "EX", 3600);
-            console.log("============================ DB PRESCRIPTIONS ==============================");
-            console.log(prescriptions);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
         }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return prescriptions;
     });
 
-    fastify.get("/prescriptions/:id", {
+    // GET Prescription by ID (cache enabled)
+    fastify.get("/patients/:patient_id/prescriptions/:id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
-        schema: prescriptionsSchema.getPrescriptionByIdSchema 
+        schema: prescriptionsSchema.getPrescriptionByIdSchema
     }, async (request, reply) => {
-        const cacheKey = `prescription:${request.params.id}`;
+        const cacheKey = `patient:${request.params.patient_id}:prescription:${request.params.id}`;
 
-        const cachedPrescription = await redis.get(cacheKey);
+        let cachedPrescription;
+        try {
+            cachedPrescription = await redis.get(cacheKey);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+        }
+
         if (cachedPrescription) {
-            console.log("============================ CACHED PRESCRIPTION ==============================");
-            console.log(JSON.parse(cachedPrescription));
+            request.log.debug({ cacheKey }, "Cache hit for prescription by ID");
             return reply.code(200).send(JSON.parse(cachedPrescription));
         }
 
         const prescription = await getPrescriptionById(request, reply);
-        if (!prescription) return;
+        if (reply.sent || !prescription) return;
 
-        await redis.set(cacheKey, JSON.stringify(prescription), "EX", 3600);
-        console.log("============================ DB PRESCRIPTION ==============================");
-        console.log(prescription);
+        try {
+            await redis.set(cacheKey, JSON.stringify(prescription), "EX", 3600);
+        } catch (err) {
+            request.log.warn({ err, cacheKey }, "Redis SET failed");
+        }
+        request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
         return prescription;
     });
 
-    fastify.put("/prescriptions/:patient_id/update/:id", {
+    fastify.put("/patients/:patient_id/prescriptions/:id/update", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: prescriptionsSchema.updatePrescriptionSchema 
     }, async (request, reply) => {
         const result = await updatePrescription(request, reply);
         if (reply.statusCode === 200) {
-            await redis.del(`prescription:${request.params.id}`);
-            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+            try {
+                await redis.del(`patient:${request.params.patient_id}:prescription:${request.params.id}`);
+                await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+            } catch (err) {
+                request.log.warn({ err, prescriptionId: request.params.id }, "Redis DEL failed for updated prescription cache");
+            }
         }
         return result;
     });
 
-    fastify.delete("/prescriptions/:patient_id/delete/:id", {
+    fastify.delete("/patients/:patient_id/prescriptions/:id/delete", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: prescriptionsSchema.deletePrescriptionSchema 
     }, async (request, reply) => {
         const result = await deletePrescription(request, reply);
         if (reply.statusCode === 204) {
-            await redis.del(`prescription:${request.params.id}`);
-            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+            try {
+                await redis.del(`patient:${request.params.patient_id}:prescription:${request.params.id}`);
+                await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+            } catch (err) {
+                request.log.warn({ err, prescriptionId: request.params.id }, "Redis DEL failed for deleted prescription cache");
+            }
         }
         return result;
     });
 
     // Pharmacist verification route
-    fastify.put("/prescriptions/:id/verify/:patient_id", {
+    fastify.put("/patients/:patient_id/prescriptions/:id/verify", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, dataAccessLogger],
         schema: prescriptionsSchema.verifyPrescriptionSchema 
     }, async (request, reply) => {
         const result = await verifyPrescription(request, reply);
 
         if (reply.statusCode === 200) {
-            await redis.del(`prescription:${request.params.id}`);
-            await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+            try {
+                await redis.del(`patient:${request.params.patient_id}:prescription:${request.params.id}`);
+                await redis.del(`patient:${request.params.patient_id}:prescriptions`);
+            } catch (err) {
+                request.log.warn({ err, prescriptionId: request.params.id }, "Redis DEL failed for verified prescription cache");
+            }
         }
 
         return result;

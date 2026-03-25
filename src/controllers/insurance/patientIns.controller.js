@@ -1,10 +1,10 @@
 import PatientInsurance from "../../models/insurance/patientIns.model.js"
 import UserRole from "../../models/users/userRole.model.js";
-import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
 import uploadToCloudinary from "../../helpers/cloudinary.helper.js";
 import cloudinary from "cloudinary";
 import fs from "fs"
 import PatientProfile from "../../models/userProfiles/patientProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 export const createInsurance = async (request, reply) => {
   try {
@@ -77,11 +77,6 @@ export const createInsurance = async (request, reply) => {
 export const updateInsurance = async (request, reply) => {
   try {
     const userId = request.user._id;
-    const existingPatientInsurance = await PatientInsurance.findById(request.params.id);
-
-    if (!existingPatientInsurance) {
-      return reply.code(404).send({ error: "Insurance record not found" });
-    }
 
     const role = await UserRole.findOne({
       user_id: userId,
@@ -96,6 +91,12 @@ export const updateInsurance = async (request, reply) => {
     // Only patients and admins can update insurance records
     if (role.role_type !== "patient" && role.role_type !== "admin") {
       return reply.code(403).send({ error: "Unauthorized to update insurance records" });
+    }
+
+    const existingPatientInsurance = await PatientInsurance.findById(request.params.id);
+
+    if (!existingPatientInsurance) {
+      return reply.code(404).send({ error: "Insurance record not found" });
     }
 
     // ✅ Manual validation
@@ -152,18 +153,8 @@ export const updateInsurance = async (request, reply) => {
 
     // Admin-only validation
     if (role.role_type === "admin") {
-      const admin = await AdminProfile.findOne({ user_id: userId });
-      if (!admin) {
-        return reply.code(403).send({ error: "Admin profile required" });
-      }
-
-      if (admin.admin_level !== "org_admin" && admin.admin_level !== "super_admin") {
-        return reply.code(403).send({ error: "Unauthorized" });
-      }
-
-      if (!admin.permissions.includes("update_patient_insurance")) {
-        return reply.code(403).send({ error: "You are not authorized to update patient insurance records." });
-      }
+      const check = await checkAdminPermission(userId, ["super_admin", "org_admin"], "update_patient_insurance");
+      if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
     }
 
     // ✅ Handle file upload
@@ -225,11 +216,11 @@ export const updateInsurance = async (request, reply) => {
 export const getPatientInsurance = async (request, reply) => {
     try {
         const userId = request.user._id;
-        const { patientId } = request.params; 
+        const patientId = request.params.patient_id; 
         const role = await UserRole.findOne({user_id: userId});
 
         if (!role || (role.role_type !== "patient" && role.role_type !== "admin")) {
-            return reply.code(403).send({ error: "Patient or amdin role required" })
+            return reply.code(403).send({ error: "Patient or admin role required" })
         }
 
         if (role.role_type === "patient") {
@@ -251,21 +242,11 @@ export const getPatientInsurance = async (request, reply) => {
         }
 
         if (role.role_type === "admin") {
-            const admin = await AdminProfile.findOne({ user_id: userId })
-            if (!admin) {
-                return reply.code(403).send({ error: "Admin profile required" })
-            }
-
-            if (admin.admin_level !== "org_admin" && admin.admin_level !== "super_admin") {
-                return reply.code(403).send({ error: "Unauthorized" })
-            }
-
-            if (!admin.permissions.includes("read_patient_insurance")) {
-                return reply.code(403).send({ error: "You are not authorized to create patient insurance record." })
-            }
+          const check = await checkAdminPermission(userId, ["super_admin", "org_admin"], "view_patient_insurance");
+          if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
         }
         
-        const insurance = await PatientInsurance.find({ patient_id: request.params.patientId })
+        const insurance = await PatientInsurance.find({ patient_id: patientId })
             .populate("insurance_provider_id")
             .populate("patient_id");
         return insurance;
@@ -278,20 +259,19 @@ export const getPatientInsurance = async (request, reply) => {
 // Delete insurance
 export const deleteInsurance = async (request, reply) => {
     try {
-        const userId = request.user._id;
-        const admin = await AdminProfile.findOne({ user_id: userId })
-        if (!admin) {
-            return reply.code(403).send({ error: "Admin profile required" })
-        }
+      const userId = request.user._id;
+      const check = await checkAdminPermission(userId, ["super_admin", "org_admin"], "delete_patient_insurance");
+      if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
-        if (!admin.permissions.includes("delete_patient_insurance")) {
-            return reply.code(403).send({ error: "You are not authorized to create patient insurance record." })
-        }
-        const insurance = await PatientInsurance.findByIdAndDelete(request.params.id);
-        if (!insurance) return reply.code(404).send({ error: "Not found" });
-        return reply.send({ message: "Deleted successfully" });
+      const insurance = await PatientInsurance.findOneAndDelete({
+        _id: request.params.id,
+        patient_id: request.params.patient_id
+      });
+      
+      if (!insurance) return reply.code(404).send({ error: "Not found" });
+      return reply.send({ message: "Deleted successfully" });
     } catch (err) {
-        console.log("Delete patient insurance error", err.message)
-        return reply.code(500).send({ error: "Server error"});
+      console.log("Delete patient insurance error", err.message)
+      return reply.code(500).send({ error: "Server error"});
     }
 };

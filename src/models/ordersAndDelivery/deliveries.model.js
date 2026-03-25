@@ -18,6 +18,20 @@ const deliverySchema = new mongoose.Schema({
         index: true
     },
 
+    customer_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User", // or "Patient" depending on your model
+        required: true,
+        index: true
+    },
+
+    organization_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Organization", // or "Pharmacy" depending on your model
+        required: true,
+        index: true
+    },
+
     courier_service: {
         type: String,
         maxlength: 200,

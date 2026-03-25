@@ -13,11 +13,78 @@ export const OrgPermissionSchema = {
 };
 
 // ===================== Get Org Permissions =====================
-export const getOrgPermissionsSchema = {
-    description: "Retrieve all organization permissions (Admin only)",
+export const getOrgPermissionsWithAdminCheckSchema = {
+    description: "Retrieve organization permissions with search, filter, and pagination (Admin only)",
     tags: ["Organization Permissions"],
+    querystring: {
+        type: "object",
+        properties: {
+        search: { type: "string" },
+        filter: { type: "string" },
+        page: { type: "integer", minimum: 1, default: 1 },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
+        }
+    },
     response: {
-        200: { type: "array", items: OrgPermissionSchema },
+        200: {
+        type: "object",
+        properties: {
+            data: {
+            type: "array",
+            items: OrgPermissionSchema
+            },
+            pagination: {
+            type: "object",
+            properties: {
+                page: { type: "integer" },
+                limit: { type: "integer" },
+                total: { type: "integer" },
+                totalPages: { type: "integer" },
+                nextPage: { type: ["integer", "null"] },
+                prevPage: { type: ["integer", "null"] }
+            }
+            }
+        }
+        },
+        403: { type: "object", properties: { error: { type: "string" } } },
+        500: { type: "object", properties: { error: { type: "string" } } }
+    }
+};
+
+// ===================== Get Org Permissions =====================
+export const getOrgPermissionsSchema = {
+    description: "Retrieve organization permissions with search, filter, and pagination",
+    tags: ["Organization Permissions"],
+    querystring: {
+        type: "object",
+        properties: {
+        search: { type: "string" },
+        filter: { type: "string" },
+        page: { type: "integer", minimum: 1, default: 1 },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
+        }
+    },
+    response: {
+        200: {
+        type: "object",
+        properties: {
+            data: {
+            type: "array",
+            items: OrgPermissionSchema
+            },
+            pagination: {
+            type: "object",
+            properties: {
+                page: { type: "integer" },
+                limit: { type: "integer" },
+                total: { type: "integer" },
+                totalPages: { type: "integer" },
+                nextPage: { type: ["integer", "null"] },
+                prevPage: { type: ["integer", "null"] }
+            }
+            }
+        }
+        },
         403: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
     }
@@ -29,6 +96,7 @@ export const createPermissionSchema = {
     tags: ["Organization Permissions"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["key"],
         properties: {
         key: { type: "string" },
@@ -61,6 +129,7 @@ export const updatePermissionSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         key: { type: "string" },
         description: { type: "string" }

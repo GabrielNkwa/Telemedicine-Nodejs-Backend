@@ -59,12 +59,6 @@ conversationSchema.pre("save", function() {
     this.updated_at = Date.now();
 });
 
-// Indexes
-conversationSchema.index({ conversation_type: 1 });
-conversationSchema.index({ related_consultation_id: 1 });
-conversationSchema.index({ created_by: 1 });
-conversationSchema.index({ last_message_at: 1 });
-
 const Conversation = mongoose.model("Conversation", conversationSchema);
 
 export default Conversation;

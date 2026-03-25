@@ -50,7 +50,12 @@ const auditLogSchema = new mongoose.Schema({
     failure_reason: {
         type: String,
         default: null
-    }
+    },
+
+    action: {
+        type: String,
+        default: null
+    },
 
     // entity_type: {
     //     type: String,

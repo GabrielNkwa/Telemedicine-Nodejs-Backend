@@ -23,7 +23,7 @@ export default async function checkoutRoutes(fastify, options) {
         schema: orderSchema.getOrganizationOrdersSchema
     }, orderController.getOrganizationOrders);
 
-    fastify.put("/orders/:orderId/update/:organization_id", {
+    fastify.put("/orders/:id/update/:organization_id", {
         preHandler: [fastify.authenticate, checkUserProfile, checkActiveRole, checkOrganization, dataAccessLogger],
         schema: orderSchema.updateOrderSchema
     }, orderController.updateOrder);

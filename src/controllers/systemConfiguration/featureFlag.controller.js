@@ -1,7 +1,7 @@
 // controllers/featureFlagController.js
 import FeatureFlag from "../../models/systemConfiguration/featureFlags.model.js"
 import UserRole from "../../models/users/userRole.model.js"
-import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 const flagAllowedFields = [
     "flag_name",
@@ -24,19 +24,10 @@ function filterFields(body, allowedFields) {
 export async function createFeatureFlag(request, reply) {
     try {
         const userId = request.user._id;
-        const admin = await AdminProfile.findOne({ user_id: userId });
+        
+        const check = await checkAdminPermission(userId, ["super_admin"], "create_feature_flag");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
-        if (!admin) {
-            return reply.code(403).send({ error: "Admin profile required" });
-        }
-    
-        if (!admin.permissions.includes("create_feature_flag")) {
-            return reply.code(403).send({ error: "You are not authorized to create feature flag." });
-        }
-        const role = await UserRole.findOne({ user_id: request.user._id });
-        if (!role || role.role_type !== "admin") {
-            return reply.code(403).send({ error: "Only admins can create feature flags" });
-        }
         const safeData = filterFields(request.body, flagAllowedFields);
         const flag = new FeatureFlag(safeData);
         await flag.save();
@@ -51,23 +42,12 @@ export async function createFeatureFlag(request, reply) {
 export async function updateFeatureFlag(request, reply) {
     try {
         const userId = request.user._id;
-        const role = await UserRole.findOne({ user_id: request.user._id });
+        const id = request.params.id;
 
-        if (!role || role.role_type !== "admin") {
-            return reply.code(403).send({ error: "Only admins can update feature flags" });
-        }
-
-        const admin = await AdminProfile.findOne({ user_id: userId });
-
-        if (!admin) {
-            return reply.code(403).send({ error: "Admin profile required" });
-        }
-    
-        if (!admin.permissions.includes("update_feature_flag")) {
-            return reply.code(403).send({ error: "You are not authorized to update feature flag." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin", "org_admin"], "update_feature_flag");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
         
-        const flag = await FeatureFlag.findOne({ flag_id: request.params.id });
+        const flag = await FeatureFlag.findById(id);
         if (!flag) return reply.code(404).send({ error: "Flag not found" });
  
         const safeUpdates = filterFields(request.body, flagAllowedFields);

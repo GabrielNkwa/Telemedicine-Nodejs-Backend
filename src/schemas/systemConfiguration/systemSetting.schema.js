@@ -24,6 +24,7 @@ export const createSystemSettingSchema = {
     tags: ["System Settings"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["setting_key", "setting_value", "setting_type"],
         properties: {
         setting_key: { type: "string" },
@@ -48,6 +49,7 @@ export const updateSystemSettingSchema = {
     tags: ["System Settings"],
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         setting_key: { type: "string" },
         setting_value: { type: "string" },

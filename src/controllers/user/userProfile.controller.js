@@ -222,30 +222,22 @@ export const getUsersProfile = async (request, reply) => {
   try {
     const excludedRoles = ["patient", "admin"];
 
-    // Extract params
     const { search, filter, page = 1, limit = 10 } = request.query || {};
-
-    // Normalize filter role if provided
     const filterRole = filter ? filter.toLowerCase() : null;
 
-    // Block excluded roles
     if (filterRole && excludedRoles.includes(filterRole)) {
       return reply.code(403).send({ error: "Access denied for this role" });
     }
 
-    // Build role query
     const roleQuery = filterRole
       ? { role_type: filterRole }
       : { role_type: { $nin: excludedRoles } };
 
-    // Get userIds for allowed roles
     const roles = await UserRole.find(roleQuery).select("user_id role_type");
     const userIds = roles.map(r => r.user_id);
 
-    // Build profile query
     let profileQuery = { user_id: { $in: userIds } };
 
-    // Add search filter if provided
     if (search) {
       const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const searchRegex = new RegExp(escapedSearch, "i");
@@ -256,56 +248,92 @@ export const getUsersProfile = async (request, reply) => {
       ];
     }
 
-    // Pagination setup
     const currentPage = Math.max(1, parseInt(String(page), 10) || 1);
     const limitPerPage = Math.min(Math.max(1, parseInt(String(limit), 10) || 10), 100);
     const skip = (currentPage - 1) * limitPerPage;
 
-    // Count total profiles
     const totalProfiles = await UserProfile.countDocuments(profileQuery);
 
-    // Fetch profiles with pagination
     const profiles = await UserProfile.find(profileQuery)
       .sort({ created_at: -1, _id: -1 })
       .populate("user_id", "email username")
       .skip(skip)
       .limit(limitPerPage);
 
-    // Enrich with role-specific profile
+    // Build role lookup
     const roleByUserId = new Map(roles.map(r => [String(r.user_id), r]));
-     
-    const enriched = await Promise.all(
-      profiles.map(async profile => {
-        const role = roleByUserId.get(String(profile.user_id._id));
-        let roleProfile = null;
-        switch (role?.role_type) {
-          case "doctor": 
-            roleProfile = await DoctorProfile.findOne({ user_id: profile.user_id }); 
-            break;
-          case "nurse": 
-            roleProfile = await NurseProfile.findOne({ user_id: profile.user_id }); 
-            break;
-          case "counselor": 
-            roleProfile = await CounselorProfile.findOne({ user_id: profile.user_id }); 
-            break;
-          case "pharmacist": 
-            roleProfile = await PharmacistProfile.findOne({ user_id: profile.user_id }); 
-            break;
-          case "social_worker": 
-            roleProfile = await SocialWorkerProfile.findOne({ user_id: profile.user_id }); 
-            break;
-        }
-        return {
-          ...profile.toObject(),
-          role_type: role?.role_type,
-          role_profile: roleProfile ? roleProfile.toObject() : null
-        };
-      })
-    );
+
+    // Collect user_ids by role
+    const userIdsByRole = {
+      doctor: [],
+      nurse: [],
+      counselor: [],
+      pharmacist: [],
+      social_worker: []
+    };
+
+    roles.forEach(r => {
+      if (userIdsByRole[r.role_type]) {
+        userIdsByRole[r.role_type].push(r.user_id);
+      }
+    });
+
+    // Batch fetch role profiles
+    const [
+      doctorProfiles,
+      nurseProfiles,
+      counselorProfiles,
+      pharmacistProfiles,
+      socialWorkerProfiles
+    ] = await Promise.all([
+      DoctorProfile.find({ user_id: { $in: userIdsByRole.doctor } }),
+      NurseProfile.find({ user_id: { $in: userIdsByRole.nurse } }),
+      CounselorProfile.find({ user_id: { $in: userIdsByRole.counselor } }),
+      PharmacistProfile.find({ user_id: { $in: userIdsByRole.pharmacist } }),
+      SocialWorkerProfile.find({ user_id: { $in: userIdsByRole.social_worker } })
+    ]);
+
+    // Build maps for quick lookup
+    const doctorMap = new Map(doctorProfiles.map(p => [String(p.user_id), p]));
+    const nurseMap = new Map(nurseProfiles.map(p => [String(p.user_id), p]));
+    const counselorMap = new Map(counselorProfiles.map(p => [String(p.user_id), p]));
+    const pharmacistMap = new Map(pharmacistProfiles.map(p => [String(p.user_id), p]));
+    const socialWorkerMap = new Map(socialWorkerProfiles.map(p => [String(p.user_id), p]));
+
+    // Enrich profiles using maps
+    const enriched = profiles.map(profile => {
+      const populatedUserId = profile.user_id?._id;
+      const role = roleByUserId.get(String(populatedUserId));
+      let roleProfile = null;
+
+      switch (role?.role_type) {
+        case "doctor":
+          roleProfile = doctorMap.get(String(populatedUserId));
+          break;
+        case "nurse":
+          roleProfile = nurseMap.get(String(populatedUserId));
+          break;
+        case "counselor":
+          roleProfile = counselorMap.get(String(populatedUserId));
+          break;
+        case "pharmacist":
+          roleProfile = pharmacistMap.get(String(populatedUserId));
+          break;
+        case "social_worker":
+          roleProfile = socialWorkerMap.get(String(populatedUserId));
+          break;
+      }
+
+      return {
+        ...profile.toObject(),
+        role_type: role?.role_type,
+        role_profile: roleProfile ? roleProfile.toObject() : null
+      };
+    });
 
     const totalPages = Math.ceil(totalProfiles / limitPerPage);
 
-    const response = {
+    return {
       data: enriched,
       pagination: {
         page: currentPage,
@@ -315,9 +343,7 @@ export const getUsersProfile = async (request, reply) => {
         nextPage: currentPage < totalPages ? currentPage + 1 : null,
         prevPage: currentPage > 1 ? currentPage - 1 : null
       }
-    }
-
-    return response;
+    };
   } catch (err) {
     console.error(err);
     return reply.code(500).send({ error: "Internal Server Error" });

@@ -19,16 +19,16 @@ export default async function deliveryRoutes(fastify, options) {
         schema: deliveriesSchema.getUserDeliveriesSchema
     }, deliveryController.getUserDeliveries);
 
-    fastify.put("/orders/deliveries/user/:deliveryId/update", {
+    fastify.put("/orders/deliveries/user/:id/update", {
         preHandler: [
             fastify.authenticate,
             checkUserProfile,
             checkActiveRole,
             dataAccessLogger
         ],
+        preValidation: [parseImageUpload],
         schema: deliveriesSchema.updateUserDeliverySchema
     }, async (request, reply) => {
-        await parseImageUpload(request); // handle signature uploads
         return deliveryController.updateUserDelivery(request, reply);
     });
 
@@ -45,7 +45,7 @@ export default async function deliveryRoutes(fastify, options) {
         schema: deliveriesSchema.getOrganizationDeliveriesSchema
     }, deliveryController.getOrganizationDeliveries);
 
-    fastify.put("/orders/deliveries/:deliveryId/update/:organization_id", {
+    fastify.put("/orders/deliveries/:id/update/:organization_id", {
         preHandler: [
             fastify.authenticate,
             checkUserProfile,
@@ -53,9 +53,9 @@ export default async function deliveryRoutes(fastify, options) {
             checkOrganization,
             dataAccessLogger
         ],
+        preValidation: [parseImageUpload],
         schema: deliveriesSchema.updateOrganizationDeliverySchema
     }, async (request, reply) => {
-        await parseImageUpload(request); // handle proof photo uploads
         return deliveryController.updateOrganizationDelivery(request, reply);
     });
 }

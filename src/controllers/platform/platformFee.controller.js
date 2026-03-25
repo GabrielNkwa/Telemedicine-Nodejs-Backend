@@ -1,5 +1,6 @@
 import PlatformFee from "../../models/platform/platformFee.model.js";
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js"
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 /**
  * Get the current platform fee
@@ -25,15 +26,8 @@ export const updatePlatformFee = async (request, reply) => {
         const { newFee, reason } = request.body;
         const userId = request.user?._id; // from auth middleware
                 
-        const admin = await AdminProfile.findOne({ user_id: userId });
-                
-        if (!admin) {
-            return reply.code(403).send({ error: "Admin profile required" });
-        }
-
-        if (!admin.permissions.includes("update_platform_fee")) {
-            return reply.code(403).send({ error: "You are not authorized to update platform fee." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin"], "update_platform_fee");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
         let feeDoc = await PlatformFee.findOne().sort({ createdAt: -1 });
 

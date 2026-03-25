@@ -67,13 +67,13 @@ const appointmentSchema = new mongoose.Schema({
         required: true
     },
 
-    preffered_start_time: {
+    preferred_start_time: {
         type: Date,
         default: null,
         index: true
     },
 
-    preffered_end_time: {
+    preferred_end_time: {
         type: Date,
         default: null,
     },

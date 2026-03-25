@@ -18,46 +18,78 @@ export default async function consentRecordsRoutes(fastify, options) {
     preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: consentRecordSchema.createConsentSchema
   }, async (request, reply) => {
-    await redis.del(`consents:user:${request.user._id}`);
-    return createConsentRecord(request, reply);
+    const result = await createConsentRecord(request, reply);
+    
+    try {
+      await redis.del(`consents:user:${request.user._id}`);
+    } catch (err) {
+      request.log.warn({ err }, "Redis DEL failed during consent create");
+    }
+    
+    return result;
   });
 
-  // Get patient consents
-  fastify.get("/consents/user/:userId", {
-    preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
-    schema: consentRecordSchema.getPatientConsentsSchema
+  // Get patient consents (cache enabled)
+  fastify.get("/consents/user/:user_id", {
+      preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
+      schema: consentRecordSchema.getPatientConsentsSchema
   }, async (request, reply) => {
-    const cacheKey = `consents:user:${request.params.userId}`;
-    const cached = await redis.get(cacheKey);
-    if (cached) {
-      console.log("============ cached consents =============")
-      console.log(cached)
-      return reply.code(200).send(JSON.parse(cached));
-    }
-    const consents = await getPatientConsents(request, reply);
-    if (consents) {
-      console.log("========= db consents ==========")
-      console.log(consents)
-      await redis.set(cacheKey, JSON.stringify(consents), "EX", 3600);
-    }
-    return consents;
+      const cacheKey = `consents:user:${request.params.user_id}`;
+
+      let cachedConsents;
+      try {
+          cachedConsents = await redis.get(cacheKey);
+      } catch (err) {
+          request.log.warn({ err, cacheKey }, "Redis GET failed, proceeding without cache");
+      }
+
+      if (cachedConsents) {
+          request.log.debug({ cacheKey }, "Cache hit for patient consents");
+          return reply.code(200).send(JSON.parse(cachedConsents));
+      }
+
+      const consents = await getPatientConsents(request, reply);
+      if (reply.sent || !consents) return;
+
+      try {
+          await redis.set(cacheKey, JSON.stringify(consents), "EX", 3600);
+      } catch (err) {
+          request.log.warn({ err, cacheKey }, "Redis SET failed");
+      }
+      request.log.debug({ cacheKey }, "Cache miss, fetched from DB");
+
+      return consents;
   });
 
   // Revoke consent
-  fastify.patch("/consents/:consentId/revoke", {
+  fastify.put("/consents/:id/revoke", {
     preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: consentRecordSchema.revokeConsentSchema
   }, async (request, reply) => {
-    await redis.del(`consents:user:${request.user._id}`);
-    return revokeConsent(request, reply);
+    const result = await revokeConsent(request, reply);
+   
+    try {
+      await redis.del(`consents:user:${request.user._id}`);
+    } catch (err) {
+      request.log.warn({ err }, "Redis DEL failed during consent revoke");
+    }
+    
+    return result;
   });
 
   // Update consent
-  fastify.put("/consents/:consentId/update", {
+  fastify.put("/consents/:id/update", {
     preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
     schema: consentRecordSchema.updateConsentSchema
   }, async (request, reply) => {
-    await redis.del(`consents:user:${request.user._id}`);
-    return updateConsent(request, reply);
+    const result = await updateConsent(request, reply);
+    
+    try {
+      await redis.del(`consents:user:${request.user._id}`);
+    } catch (err) {
+      request.log.warn({ err }, "Redis DEL failed during consent update");
+    }
+    
+    return result;
   });
 }

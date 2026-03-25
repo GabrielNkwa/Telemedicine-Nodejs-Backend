@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import PrescriptionItem from "../../models/presAndMeds/presItem.model.js"
 import Prescription from "../../models/presAndMeds/prescriptions.model.js";
 import OrganizationMember from "../../models/organizations/orgMember.model.js";
@@ -33,7 +34,8 @@ function filterFields(body, allowedFields) {
 // Create prescription item
 export async function createPrescriptionItem(request, reply) {
     try {
-        const { prescription_id } = request.params.prescription_id;
+        const userId = request.user._id;
+        const { prescription_id } = request.params;
         const user_role = await UserRole.findOne({ user_id: request.user._id });
         if (!user_role) {
             return reply.code(403).send({ error: "No role assigned to user" });
@@ -95,16 +97,20 @@ export async function updatePrescriptionItem(request, reply) {
             return reply.code(403).send({ error: "Only doctors can update prescription items" });
         }
 
-        const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
+        const item = await PrescriptionItem.findOne({ _id: request.params.id });
         if (!item) return reply.code(404).send({ error: "Prescription item not found" });
 
         const prescription = await Prescription.findById(item.prescription_id);
 
         if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });
 
+        if (item.prescription_id.toString() !== request.params.prescription_id) {
+            return reply.code(400).send({ error: "prescription_id does not match this item" });
+        }
+
         // find existing organization
         const org_owner = await Organization.findOne({ 
-            organization_id: prescription.organization_id,
+            _id: prescription.organization_id,
             created_by: userId 
         })
     
@@ -119,10 +125,6 @@ export async function updatePrescriptionItem(request, reply) {
             return reply.code(403).send({ error: "You are not authorized to update prescription items." });
           }
         }
-
-        // if (prescription.prescriber_id.toString() !== request.user._id.toString()) {
-        //     return reply.code(403).send({ error: "You do not have permission to update this item" });
-        // }
 
         const safeUpdates = filterFields(request.body, doctorAllowedFields);
         Object.assign(item, safeUpdates);
@@ -185,12 +187,18 @@ export async function getPrescriptionItems(request, reply) {
 // Get item by ID
 export async function getPrescriptionItemById(request, reply) {
     try {
+        const id = request.params.id;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return reply.code(400).send({ error: "Invalid prescription item id" });
+        }
+
         const user_role = await UserRole.findOne({ user_id: request.user._id });
+        
         if (!user_role) {
             return reply.code(403).send({ error: "No role assigned to user" });
         }
 
-        const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
+        const item = await PrescriptionItem.findById(id);
         if (!item) {
             return reply.code(404).send({ error: "Prescription item not found" });
         }
@@ -248,7 +256,7 @@ export async function deletePrescriptionItem(request, reply) {
             return reply.code(403).send({ error: "Only doctors can delete prescription items" });
         }
 
-        const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
+        const item = await PrescriptionItem.findOne({ _id: request.params.id });
         if (!item) return reply.code(404).send({ error: "Prescription item not found" });
 
         if (item.prescription_id.toString() !== request.params.prescription_id) {
@@ -286,8 +294,12 @@ export async function deletePrescriptionItem(request, reply) {
 // Pharmacist dispensing verification
 export async function dispensePrescriptionItem(request, reply) {
     try {
-        const item = await PrescriptionItem.findOne({ prescription_item_id: request.params.id });
+        const item = await PrescriptionItem.findOne({ _id: request.params.id });
         if (!item) return reply.code(404).send({ error: "Prescription item not found" });
+
+        if (item.prescription_id.toString() !== request.params.prescription_id) {
+            return reply.code(400).send({ error: "prescription_id does not match this item" });
+        }
 
         const prescription = await Prescription.findById(item.prescription_id);
         if (!prescription) return reply.code(404).send({ error: "Parent prescription not found" });

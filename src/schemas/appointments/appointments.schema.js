@@ -13,8 +13,8 @@ export const AppointmentSchema = {
         status: { type: "string" },
         cancellation_reason: { type: "string" },
         location_address: { type: "string" },
-        preffered_start_time: { type: "string", format: "date-time" },
-        preffered_end_time: { type: "string", format: "date-time" },
+        preferred_start_time: { type: "string", format: "date-time" },
+        preferred_end_time: { type: "string", format: "date-time" },
         updated_at: { type: "string", format: "date-time" }
     }
 };
@@ -24,6 +24,7 @@ export const createAppointmentSchema = {
     tags: ["Appointments"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: [
         "provider_id",
         "provider_type",
@@ -80,10 +81,11 @@ export const updateAppointmentSchema = {
     tags: ["Appointments"],
     params: {
         type: "object",
-        properties: { appointment_id: { type: "string" } }
+        properties: { id: { type: "string" } }
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         consultation_reason: { type: "string" },
         appointment_type: { type: "string" },
@@ -92,8 +94,8 @@ export const updateAppointmentSchema = {
         status: { type: "string" },
         cancellation_reason: { type: "string" },
         location_address: { type: "string" },
-        preffered_start_time: { type: "string", format: "date-time" },
-        preffered_end_time: { type: "string", format: "date-time" }
+        preferred_start_time: { type: "string", format: "date-time" },
+        preferred_end_time: { type: "string", format: "date-time" }
         }
     },
     response: {

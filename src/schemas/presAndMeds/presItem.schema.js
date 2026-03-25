@@ -30,8 +30,16 @@ export const PrescriptionItemSchema = {
 export const createPrescriptionItemSchema = {
     description: "Create a new prescription item",
     tags: ["Prescription Items"],
+    params: {
+        type: "object",
+        required: ["prescription_id"],
+        properties: {
+            prescription_id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["medication_id", "dosage", "quantity", "frequency", "duration_days"],
         properties: {
             medication_id: { type: "string" },
@@ -59,6 +67,13 @@ export const createPrescriptionItemSchema = {
 export const getPrescriptionItemsSchema = {
     description: "Retrieve all items for a prescription",
     tags: ["Prescription Items"],
+    params: {
+        type: "object",
+        required: ["prescription_id"],
+        properties: {
+            prescription_id: { type: "string" }
+        }
+    },
     response: {
         200: {
             type: "array",
@@ -74,6 +89,13 @@ export const getPrescriptionItemsSchema = {
 export const getPrescriptionItemByIdSchema = {
     description: "Retrieve a single prescription item by ID",
     tags: ["Prescription Items"],
+    params: {
+        type: "object",
+        required: ["id"],
+        properties: {
+            id: { type: "string" }
+        }
+    },
     response: {
         200: PrescriptionItemSchema,
         403: { type: "object", properties: { error: { type: "string" } } },
@@ -86,8 +108,17 @@ export const getPrescriptionItemByIdSchema = {
 export const updatePrescriptionItemSchema = {
     description: "Update an existing prescription item",
     tags: ["Prescription Items"],
+    params: {
+        type: "object",
+        required: ["id", "prescription_id"],
+        properties: {
+            id: { type: "string" },
+            prescription_id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
             medication_id: { type: "string" },
             medication_name: { type: "string" },
@@ -115,6 +146,14 @@ export const updatePrescriptionItemSchema = {
 export const deletePrescriptionItemSchema = {
     description: "Delete a prescription item",
     tags: ["Prescription Items"],
+    params: {
+        type: "object",
+        required: ["id", "prescription_id"],
+        properties: {
+            id: { type: "string" },
+            prescription_id: { type: "string" }
+        }
+    },
     response: {
         204: { type: "null" },
         400: { type: "object", properties: { error: { type: "string" } } },
@@ -128,6 +167,14 @@ export const deletePrescriptionItemSchema = {
 export const dispensePrescriptionItemSchema = {
     description: "Pharmacist dispensing verification of a prescription item",
     tags: ["Prescription Items"],
+    params: {
+        type: "object",
+        required: ["id", "prescription_id"],
+        properties: {
+            id: { type: "string" },
+            prescription_id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
         properties: {

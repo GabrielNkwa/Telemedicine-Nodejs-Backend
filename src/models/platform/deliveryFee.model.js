@@ -4,7 +4,7 @@ const deliveryFeeSchema = new mongoose.Schema(
     {
         name: { type: String, default: "Standard Delivery" }, // optional label
         amount: { type: Number, required: true }, // fee in currency units
-        currency: { type: String, default: "USD" }, 
+        currency: { type: String, default: "NGN" }, 
         is_active: { type: Boolean, default: true },
     },
     { timestamps: true }

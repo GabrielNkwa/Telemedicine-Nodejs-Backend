@@ -63,7 +63,7 @@ export async function createProvider(request, reply) {
             fs.unlinkSync(request.file.path);
         }
         
-        return reply.code(201).send(savedProvider);
+        return savedProvider;
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });
@@ -88,19 +88,59 @@ export async function getProvider(request, reply) {
 // LIST all Insurance Providers
 export async function listProviders(request, reply) {
     try {
-        const page = Number(request.query.page ?? 1);
-        const limit = Number(request.query.limit ?? 10);
+        const { search, filter, page = 1, limit = 10 } = request.query || {};
 
-        if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
-            return reply.code(400).send({ error: "page and limit must be positive integers (limit <= 100)" });
+        const currentPage = Math.max(1, parseInt(String(page), 10) || 1);
+        const limitPerPage = Math.min(Math.max(1, parseInt(String(limit), 10) || 10), 100);
+        const skip = (currentPage - 1) * limitPerPage;
+
+        // Build query
+        let query = { is_active: true };
+
+        // Apply filter (e.g., by country or provider_code)
+        if (filter) {
+            query.$and = query.$and || [];
+            query.$and.push({ $or: [
+                { country: filter },
+                { provider_code: filter }
+            ]});
         }
-        
-        const skip = (page - 1) * limit;
 
-        const providers = await InsuranceProvider.find({ is_active: true })
-            .skip(skip)
-            .limit(limit);
-        return providers;
+        // Apply search (case-insensitive regex on provider_name, code, or country)
+        if (search) {
+        const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const searchRegex = new RegExp(escapedSearch, "i");
+            query.$and = query.$and || [];
+            query.$and.push({ $or: [
+                ...(query.$or || []),
+                { provider_name: searchRegex },
+                { provider_code: searchRegex },
+                { country: searchRegex }
+            ]});
+        }
+
+        // Count total
+        const totalProviders = await InsuranceProvider.countDocuments(query);
+
+        // Fetch paginated results
+        const providers = await InsuranceProvider.find(query)
+        .sort({ created_at: -1, _id: -1 })
+        .skip(skip)
+        .limit(limitPerPage);
+
+        const totalPages = Math.ceil(totalProviders / limitPerPage);
+
+        return {
+        data: providers,
+        pagination: {
+            page: currentPage,
+            limit: limitPerPage,
+            total: totalProviders,
+            totalPages,
+            nextPage: currentPage < totalPages ? currentPage + 1 : null,
+            prevPage: currentPage > 1 ? currentPage - 1 : null
+        }
+        };
     } catch (error) {
         request.log.error(error);
         return reply.code(500).send({ error: "Internal server error" });

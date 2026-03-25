@@ -34,24 +34,25 @@ export const createDepartmentSchema = {
     tags: ["Organization Departments"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["organization_id", "department_name", "department_type", "contact_phone", "contact_email"],
         properties: {
-        organization_id: { type: "string" },
-        department_name: { type: "string", maxLength: 200 },
-        department_type: {
-            type: "string",
-            enum: [
-            "emergency",
-            "cardiology",
-            "orthopedics",
-            "pharmacy",
-            "administration",
-            "radiology",
-            "laboratory"
-            ]
-        },
-        contact_phone: { type: "string", maxLength: 20 },
-        contact_email: { type: "string", format: "email", maxLength: 255 }
+            organization_id: { type: "string" },
+            department_name: { type: "string", maxLength: 200 },
+            department_type: {
+                type: "string",
+                enum: [
+                "emergency",
+                "cardiology",
+                "orthopedics",
+                "pharmacy",
+                "administration",
+                "radiology",
+                "laboratory"
+                ]
+            },
+            contact_phone: { type: "string", maxLength: 20 },
+            contact_email: { type: "string", format: "email", maxLength: 255 }
         }
     },
     response: {
@@ -105,11 +106,15 @@ export const updateDepartmentSchema = {
     tags: ["Organization Departments"],
     params: {
         type: "object",
-        properties: { id: { type: "string" } },
-        required: ["id"]
+        properties: { 
+            id: { type: "string" }, 
+            organization_id: { type: "string" } 
+        },
+        required: ["id", "organization_id"]
     },
     body: {
         type: "object",
+        additionalProperties: false,
         properties: {
         department_name: { type: "string", maxLength: 200 },
         department_type: {
@@ -143,8 +148,11 @@ export const deleteDepartmentSchema = {
     tags: ["Organization Departments"],
     params: {
         type: "object",
-        properties: { id: { type: "string" } },
-        required: ["id"]
+        properties: { 
+            id: { type: "string" }, 
+            organization_id: { type: "string" }
+        },
+        required: ["id", "organization_id"]
     },
     response: {
         200: {

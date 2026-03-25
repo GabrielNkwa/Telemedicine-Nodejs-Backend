@@ -3,7 +3,8 @@ import * as dataAccessLogsSchema from "../../schemas/auditAndCompliance/dataAcce
 import checkAdminRole from "../../middleware/isAdmin.middleware.js"
 import { 
     getDataAccessLogs,
-    getDataAccessLogsByUserId
+    getDataAccessLogsByUserId,
+    getUserDataAccessLogs
 } from "../../controllers/auditAndCompliance/dataAccessLogs.controller.js";
 import dataAccessLogger from "../../middleware/dataAccessLog.middleware.js"
 
@@ -18,6 +19,11 @@ async function dataAccessLogRoutes(fastify, options) {
         preHandler: [fastify.authenticate, checkAdminRole, dataAccessLogger],
         schema: dataAccessLogsSchema.getDataAccessLogsByUserIdSchema
     }, getDataAccessLogsByUserId);
+
+    fastify.get("/audit/my-data-access-logs", {
+        preHandler: [fastify.authenticate, checkActiveRole, dataAccessLogger],
+        schema: dataAccessLogsSchema.getUserDataAccessLogsSchema,
+    }, getUserDataAccessLogs);
 
 }
 

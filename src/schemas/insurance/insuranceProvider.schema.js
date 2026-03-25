@@ -27,16 +27,24 @@ export const createProviderSchema = {
     description: "Create a new insurance provider (Admin only)",
     tags: ["Insurance Providers"],
     body: {
-        type: "object",
-        required: ["provider_name", "provider_code", "country"],
-        properties: {
-        provider_name: { type: "string" },
-        provider_code: { type: "string" },
-        country: { type: "string" },
-        contact_phone: { type: "string" },
-        contact_email: { type: "string", format: "email" },
-        website_url: { type: "string" },
-        is_active: { type: "boolean" }
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["provider_name", "provider_code", "country"],
+            properties: {
+                provider_name: { type: "string" },
+                provider_code: { type: "string" },
+                country: { type: "string" },
+                contact_phone: { type: "string" },
+                contact_email: { type: "string", format: "email" },
+                website_url: { type: "string" },
+                is_active: { type: "boolean" },
+                logo: { type: "string", format: "binary" } // optional file upload
+            }
+            }
+        }
         }
     },
     response: {
@@ -48,23 +56,77 @@ export const createProviderSchema = {
     }
 };
 
+// UPDATE Provider
+export const updateProviderSchema = {
+    description: "Update an existing insurance provider (Admin only)",
+    tags: ["Insurance Providers"],
+    params: {
+        type: "object",
+        properties: { id: { type: "string" } }
+    },
+    body: {
+        content: {
+        "multipart/form-data": {
+            schema: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+                provider_name: { type: "string" },
+                contact_phone: { type: "string" },
+                contact_email: { type: "string", format: "email" },
+                website_url: { type: "string" },
+                is_active: { type: "boolean" },
+                logo: { type: "string", format: "binary" } // optional file upload
+            }
+            }
+        }
+        }
+    },
+    response: {
+        200: InsuranceProviderSchema,
+        400: { type: "object", properties: { error: { type: "string" } } },
+        403: { type: "object", properties: { error: { type: "string" } } },
+        404: { type: "object", properties: { error: { type: "string" } } },
+        500: { type: "object", properties: { error: { type: "string" } } }
+    }
+};
+
 // LIST Providers
 export const listProvidersSchema = {
-    description: "List all active insurance providers with pagination",
+    description: "Retrieve insurance providers with search, filter, and pagination",
     tags: ["Insurance Providers"],
     querystring: {
         type: "object",
         properties: {
+        search: { type: "string" },
+        filter: { type: "string" },
         page: { type: "integer", minimum: 1, default: 1 },
         limit: { type: "integer", minimum: 1, maximum: 100, default: 10 }
         }
     },
     response: {
         200: {
-        type: "array",
-        items: InsuranceProviderSchema
+        type: "object",
+        properties: {
+            data: {
+            type: "array",
+            items: InsuranceProviderSchema
+            },
+            pagination: {
+            type: "object",
+            properties: {
+                page: { type: "integer" },
+                limit: { type: "integer" },
+                total: { type: "integer" },
+                totalPages: { type: "integer" },
+                nextPage: { type: ["integer", "null"] },
+                prevPage: { type: ["integer", "null"] }
+            }
+            }
+        }
         },
         400: { type: "object", properties: { error: { type: "string" } } },
+        403: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
     }
 };
@@ -79,33 +141,6 @@ export const getProviderSchema = {
     },
     response: {
         200: InsuranceProviderSchema,
-        404: { type: "object", properties: { error: { type: "string" } } },
-        500: { type: "object", properties: { error: { type: "string" } } }
-    }
-};
-
-// UPDATE Provider
-export const updateProviderSchema = {
-    description: "Update an existing insurance provider (Admin only)",
-    tags: ["Insurance Providers"],
-    params: {
-        type: "object",
-        properties: { id: { type: "string" } }
-    },
-    body: {
-        type: "object",
-        properties: {
-        provider_name: { type: "string" },
-        contact_phone: { type: "string" },
-        contact_email: { type: "string", format: "email" },
-        website_url: { type: "string" },
-        is_active: { type: "boolean" }
-        }
-    },
-    response: {
-        200: InsuranceProviderSchema,
-        400: { type: "object", properties: { error: { type: "string" } } },
-        403: { type: "object", properties: { error: { type: "string" } } },
         404: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
     }

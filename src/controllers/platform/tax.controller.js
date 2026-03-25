@@ -1,5 +1,5 @@
 import TaxConfig from "../../models/platform/tax.model.js";
-import AdminProfile from "../../models/userProfiles/adminProfile.model.js";
+import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 // Get current tax config
 export const getTaxConfig = async (request, reply) => {
@@ -21,10 +21,8 @@ export const updateTaxConfig = async (request, reply) => {
         const { newRate } = request.body;
         const userId = request.user?._id;
 
-        const admin = await AdminProfile.findOne({ user_id: userId });
-        if (!admin || !admin.permissions.includes("update_tax_config")) {
-            return reply.code(403).send({ error: "Not authorized to update tax config." });
-        }
+        const check = await checkAdminPermission(userId, ["super_admin"], "update_tax_config");
+        if (!check.ok) return reply.code(403).send({ success: false, message: check.message });
 
         let taxDoc = await TaxConfig.findOne({ is_active: true }).sort({ createdAt: -1 });
         if (!taxDoc) {

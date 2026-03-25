@@ -29,6 +29,7 @@ export const updateTaxConfigSchema = {
     tags: ["Platform - Tax Config"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["newRate"],
         properties: {
             newRate: { type: "number", minimum: 0 }

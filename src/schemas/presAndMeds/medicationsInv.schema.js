@@ -29,8 +29,16 @@ export const MedicationInventorySchema = {
 export const createInventorySchema = {
     description: "Create a new medication inventory record",
     tags: ["Medication Inventory"],
+    params: {
+        type: "object",
+        required: ["organization_id"],
+        properties: {
+            organization_id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["medication_id", "quantity_in_stock", "unit_price", "expiry_date"],
         properties: {
             medication_id: { type: "string" },
@@ -59,6 +67,13 @@ export const createInventorySchema = {
 export const getInventoriesSchema = {
     description: "Retrieve all inventories for an organization",
     tags: ["Medication Inventory"],
+    params: {
+        type: "object",
+        required: ["organization_id"],
+        properties: {
+            organization_id: { type: "string" }
+        }
+    },
     response: {
         200: {
             type: "array",
@@ -73,6 +88,14 @@ export const getInventoriesSchema = {
 export const getInventoryByIdSchema = {
     description: "Retrieve a single inventory record by ID",
     tags: ["Medication Inventory"],
+    params: {
+        type: "object",
+        required: ["organization_id", "id"],
+        properties: {
+            organization_id: { type: "string" },
+            id: { type: "string" }
+        }
+    },
     response: {
         200: MedicationInventorySchema,
         404: { type: "object", properties: { error: { type: "string" } } },
@@ -84,6 +107,15 @@ export const getInventoryByIdSchema = {
 export const updateInventorySchema = {
     description: "Update an existing inventory record",
     tags: ["Medication Inventory"],
+    params: {
+        type: "object",
+        additionalProperties: false,
+        required: ["organization_id", "id"],
+        properties: {
+            organization_id: { type: "string" },
+            id: { type: "string" }
+        }
+    },
     body: {
         type: "object",
         properties: {
@@ -113,6 +145,14 @@ export const updateInventorySchema = {
 export const deleteInventorySchema = {
     description: "Delete an inventory record",
     tags: ["Medication Inventory"],
+    params: {
+        type: "object",
+        required: ["organization_id", "id"],
+        properties: {
+            organization_id: { type: "string" },
+            id: { type: "string" }
+        }
+    },
     response: {
         204: { type: "null" },
         400: { type: "object", properties: { error: { type: "string" } } },

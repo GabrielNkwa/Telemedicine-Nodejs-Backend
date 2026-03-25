@@ -1,5 +1,3 @@
-// user.schemas.js
-
 // ===================== Base User Schema =====================
 export const UserSchema = {
     type: "object",
@@ -7,10 +5,100 @@ export const UserSchema = {
         _id: { type: "string" },
         email: { type: "string", format: "email" },
         auth_provider: { type: "string" },
-        account_status: { type: "string", enum: ["pending_verification", "active", "suspended", "deactivated"] },
+        account_status: { 
+        type: "string", 
+        enum: ["pending_verification", "active", "suspended", "deactivated"] 
+        },
         is_email_verified: { type: "boolean" },
         last_login_at: { type: "string", format: "date-time" },
-        updated_at: { type: "string", format: "date-time" }
+        updated_at: { type: "string", format: "date-time" },
+        // New fields
+        login_history: {
+        type: "array",
+        items: {
+            type: "object",
+            properties: {
+            ip: { type: "string" },
+            user_agent: { type: "string" },
+            }
+        }
+        },
+        otp_expires_at: { type: "string", format: "date-time" }
+    }
+};
+
+// ===================== Verify Identity =====================
+export const verifyIdentitySchema = {
+    description: "Verify identity via OTP for new device login",
+    tags: ["Auth"],
+    body: {
+        type: "object",
+        required: ["email", "otp"],
+        properties: {
+        email: { type: "string", format: "email" },
+        otp: { type: "string", minLength: 6, maxLength: 6 }
+        }
+    },
+    response: {
+        200: {
+            type: "object",
+            properties: {
+                message: { type: "string" },
+                requiresOtp: { type: "boolean", const: false },
+                user: UserSchema,
+                token: { type: "string" } // token returned for mobile clients
+            }
+        },
+        400: { type: "object", properties: { error: { type: "string" } } },
+        403: { type: "object", properties: { error: { type: "string" }, requiresOtp: { type: "boolean", const: true } } },
+        500: { type: "object", properties: { error: { type: "string" } } }
+    }
+};
+
+export const resendVerifyIdentityOtpSchema = {
+   description: "Resend verify identity request via OTP for new device login",
+    tags: ["Auth"],
+    body: {
+        type: "object",
+        required: ["email"],
+        properties: {
+        email: { type: "string", format: "email" }
+        }
+    },
+    response: {
+        200: {
+            type: "object",
+            properties: {
+                message: { type: "string" },
+                requiresOtp: { type: "boolean", const: true } 
+            }
+        },
+        400: { type: "object", properties: { error: { type: "string" } } },
+        429: { type: "object", properties: { error: { type: "string" }, requiresOtp: { type: "boolean", const: true } } },
+        500: { type: "object", properties: { error: { type: "string" } } }
+    }
+}
+
+// ===================== Get User By ID =====================
+export const getUserByIdSchema = {
+    description: "Retrieve the authenticated user's profile",
+    tags: ["User"],
+    response: {
+        200: UserSchema,
+        404: {
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: { type: "string" }
+        }
+        },
+        500: {
+        type: "object",
+        properties: {
+            success: { type: "boolean" },
+            message: { type: "string" }
+        }
+        }
     }
 };
 
@@ -22,14 +110,15 @@ export const registerSchema = {
         type: "object",
         required: ["email", "password"],
         properties: {
-        email: { type: "string", format: "email" },
-        password: { type: "string", minLength: 6 }
+            email: { type: "string" },
+            password: { type: "string" }
         }
     },
     response: {
         201: { type: "object", properties: { message: { type: "string" } } },
         400: { type: "object", properties: { error: { type: "string" } } },
         409: { type: "object", properties: { error: { type: "string" } } },
+        422: { type: "object", properties: { error: { type: "string" } } },
         500: { type: "object", properties: { error: { type: "string" } } }
     }
 };
@@ -40,6 +129,7 @@ export const loginSchema = {
     tags: ["Auth"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["email", "password"],
         properties: {
         email: { type: "string", format: "email" },
@@ -51,12 +141,20 @@ export const loginSchema = {
         type: "object",
         properties: {
             message: { type: "string" },
-            user: UserSchema
+            user: UserSchema,
+            token: { type: "string" } // token returned for mobile clients
         }
         },
         400: { type: "object", properties: { error: { type: "string" } } },
         401: { type: "object", properties: { error: { type: "string" } } },
-        403: { type: "object", properties: { error: { type: "string" } } },
+        403: {
+        type: "object",
+        properties: {
+            error: { type: "string" },
+            // Optional: include a flag so frontend knows OTP verification is required
+            requiresOtp: { type: "boolean" }
+        }
+        },
         500: { type: "object", properties: { error: { type: "string" } } }
     }
 };
@@ -78,10 +176,11 @@ export const changePasswordSchema = {
   tags: ["Auth"],
   body: {
     type: "object",
+    additionalProperties: false,
     required: ["old_password", "new_password"],
     properties: {
-      old_password: { type: "string", minLength: 6 },
-      new_password: { type: "string", minLength: 6 }
+      old_password: { type: "string", minLength: 8 },
+      new_password: { type: "string", minLength: 8 }
     }
   },
   response: {
@@ -99,6 +198,7 @@ export const forgotPasswordSchema = {
     tags: ["Auth"],
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["email"],
         properties: {
         email: { type: "string", format: "email" }
@@ -126,9 +226,10 @@ export const resetPasswordSchema = {
     },
     body: {
         type: "object",
+        additionalProperties: false,
         required: ["newPassword"],
         properties: {
-        newPassword: { type: "string", minLength: 6 }
+        newPassword: { type: "string", minLength: 8 }
         }
     },
     response: {
@@ -144,9 +245,9 @@ export const suspendAccountSchema = {
     tags: ["User Management"],
     params: {
         type: "object",
-        required: ["user_id"],
+        required: ["id"],
         properties: {
-        user_id: { type: "string" }
+        id: { type: "string" }
         }
     },
     response: {
