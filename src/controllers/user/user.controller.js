@@ -191,7 +191,7 @@ export const login = async (request, reply) => {
       entry => entry.ip === ip && entry.user_agent === userAgent
     ).length;
 
-    if (deviceCount < 7) {
+    if (deviceCount === 0) {
       // Generate OTP
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
