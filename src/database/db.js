@@ -1,4 +1,13 @@
 import mongoose from "mongoose";
+import dns from "dns";
+
+// Fix for MongoDB Atlas SRV resolution issues (ECONNREFUSED querySrv)
+// This forces Node.js to use reliable DNS servers for SRV record lookups.
+if (process.env.MONGODB_CON_STRING && process.env.MONGODB_CON_STRING.startsWith('mongodb+srv')) {
+    const dnsServers = ['8.8.8.8', '1.1.1.1'];
+    dns.setServers(dnsServers);
+    console.log(`[Database] SRV DNS resolution forced to: ${dnsServers.join(', ')}`);
+}
 
 const MONGODB_CON_STRING = process.env.MONGODB_CON_STRING
 

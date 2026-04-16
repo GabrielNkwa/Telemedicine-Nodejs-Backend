@@ -6,6 +6,7 @@ import userRoleRoutes from './users/userRole.routes.js';
 import userProfileRoutes from './users/userProfile.routes.js';
 import googleAuthRoutes from './google/google.routes.js';
 import appleAuthRoutes from './apple/apple.route.js';
+import doctorRoutes from './doctors/doctor.routes.js';
 
 // Communication Routes
 import emailRoutes from './email/email.routes.js';
@@ -66,6 +67,9 @@ import OrderRoutes from './ordersAndDelivery/orderItems.routes.js';
 // Platform Config Routes
 import platformConfigRoutes from './platform/platform.routes.js';
 
+// Social Media Routes
+import communityRoutes from './socialMedia/community.routes.js';
+
 // Support Routes
 import suggestionRoutes from './support/suggestImp.routes.js';
 import getAnswerRoutes from './support/answers.routes.js'
@@ -79,6 +83,7 @@ export default async function registerRoutes(app, redisClient) {
     app.register(userProfileRoutes, { prefix, redis: redisClient });
     app.register(googleAuthRoutes, { prefix });
     app.register(appleAuthRoutes, { prefix });
+    app.register(doctorRoutes, { prefix });
     app.register(emailRoutes, { prefix });
     app.register(smsRoutes, { prefix, redis: redisClient });
 
@@ -118,6 +123,7 @@ export default async function registerRoutes(app, redisClient) {
     app.register(insuranceClaimRoutes, { prefix, redis: redisClient })
 
     app.register(platformConfigRoutes, { prefix, redis: redisClient })
+    app.register(communityRoutes, { prefix, redis: redisClient })
     app.register(cartRoutes, { prefix, redis: redisClient })
     app.register(OrderRoutes, { prefix })
     app.register(checkoutRoutes, { prefix, redis: redisClient })
