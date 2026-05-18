@@ -1,5 +1,5 @@
 // helpers/rateLimit.js
-import { redisClient } from "../../server.js"
+import { redisClient } from "../config/redis.js"
 
 export default async function checkAndIncrementLimit(key, limit, ttlSeconds) {
     const script = `

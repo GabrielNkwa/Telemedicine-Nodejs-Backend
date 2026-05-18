@@ -1,4 +1,4 @@
-# 🏥 Telemedicine API (Marcusina Healthcare Platform)
+# 🏥 Telemedicine API (Medgram Healthcare Platform)
 
 
 
@@ -166,7 +166,7 @@ Built with performance and modularity in mind using **Fastify**.
 
 # Clone the repository
 
-git clone https://github.com/Marcusina/Telemedicine-nodejs-backend.git
+git clone https://github.com/Medgram/Telemedicine-nodejs-backend.git
 
 
 
@@ -336,9 +336,9 @@ To install Nginx on Windows, you can follow this step‑by‑step YouTube tutori
 
 ---
 
-### 🔧 External Config File (`marcusina.dev.conf`)
+### 🔧 External Config File (`medgram.dev.conf`)
 
-Create a new file named `marcusina.dev.conf` inside your Nginx `conf` directory (e.g., `C:\nginx-1.28.3\conf\marcusina.dev.conf`) with the following content:
+Create a new file named `medgram.dev.conf` inside your Nginx `conf` directory (e.g., `C:\nginx-1.28.3\conf\medgram.dev.conf`) with the following content:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
@@ -414,7 +414,7 @@ http {
     #gzip  on;
 
     # Include your project config
-    include marcusina.dev.conf;
+    include medgram.dev.conf;
 
     server {
         listen       80;
@@ -505,7 +505,7 @@ http {
 
 ### ✅ Usage
 
-Save both `nginx.conf` and `marcusina.dev.conf`.
+Save both `nginx.conf` and `medgram.dev.conf`.
 
 ### Test the configuration:
 ```cmd

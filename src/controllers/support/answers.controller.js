@@ -1,7 +1,7 @@
 import GetAnswer from "../../models/support/answers.model.js"
 import AdminProfile from "../../models/userProfiles/adminProfile.model.js"
 import mongoose from "mongoose";
-import { redisClient } from "../../../server.js"
+import { redisClient } from "../../config/redis.js"
 import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 
 // User: Ask a Question

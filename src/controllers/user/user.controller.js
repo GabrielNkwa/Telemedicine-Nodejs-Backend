@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken"
 import { sendEmail } from '../../utils/email.js';
 import fs from "fs"; 
 import path from "path";
-import { redisClient } from "../../../server.js"
+import { redisClient } from "../../config/redis.js"
 import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 import OneTimeCode from "../../models/auth/oneTimeCode.model.js";
 

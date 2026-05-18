@@ -6,10 +6,10 @@ import User from "./src/models/users/user.model.js";
 import UserRole from "./src/models/users/userRole.model.js";
 import AdminProfile from "./src/models/userProfiles/adminProfile.model.js";
 import AdminPermission from "./src/models/admin/adminPerm.model.js";
-import connectToDB from "./src/database/db.js";
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@marcusina.com";
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "adminpassword123";
+const MONGO_URI = process.env.MONGODB_CON_STRING;
 
 const defaultPermissions = [
   { key: "view_app_permissions", description: "Allows viewing global application permissions" },
@@ -24,8 +24,10 @@ const defaultPermissions = [
 
 async function seed() {
   try {
-    console.log("Connecting to database using connectToDB...");
-    await connectToDB();
+    if (!MONGO_URI) throw new Error("MONGODB_CON_STRING not found in .env");
+
+    console.log("Connecting to database...");
+    await mongoose.connect(MONGO_URI);
     console.log("Connected successfully.");
 
     // 1. Seed Permissions
@@ -40,12 +42,12 @@ async function seed() {
       permissionKeys.push(perm.key);
     }
 
-    // 2. Create/Update Super Admin
+    // 2. Create Super Admin
     console.log(`Checking for Super Admin: ${ADMIN_EMAIL}`);
     let user = await User.findOne({ email: ADMIN_EMAIL });
     
-    const password_hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
     if (!user) {
+      const password_hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
       user = await User.create({
         email: ADMIN_EMAIL,
         password_hash,
@@ -57,9 +59,8 @@ async function seed() {
     } else {
       user.account_status = "active";
       user.is_email_verified = true;
-      user.password_hash = password_hash; // Reset password to default
       await user.save();
-      console.log(`User ${ADMIN_EMAIL} already exists, ensured it is active, verified, and password is reset.`);
+      console.log(`User ${ADMIN_EMAIL} already exists, ensured it is active and verified.`);
     }
 
     // 3. Assign Admin Role

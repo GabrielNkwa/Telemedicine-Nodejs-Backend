@@ -1,5 +1,5 @@
 import User from "../../models/users/user.model.js";
-import { redisClient } from "../../../server.js"
+import { redisClient } from "../../config/redis.js"
 import jwt from "jsonwebtoken";
 
 export async function googleAuth(request, reply) {

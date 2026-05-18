@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import jwksClient from "jwks-rsa";
 import User from "../../models/users/user.model.js";
-import { redisClient } from "../../../server.js"
+import { redisClient } from "../../config/redis.js"
 
 // Apple JWKS client
 const client = jwksClient({

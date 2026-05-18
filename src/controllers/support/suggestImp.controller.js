@@ -1,6 +1,6 @@
 import SuggestImp from "../../models/support/suggestImp.model.js"
 import mongoose from "mongoose";
-import { redisClient } from "../../../server.js"
+import { redisClient } from "../../config/redis.js"
 import { checkAdminPermission } from "../../helpers/checkPermission.helpers.js"
 import checkAndIncrementLimit from "../../helpers/rateLimit.helpers.js";
 
