@@ -267,8 +267,8 @@ export const login = async (request, reply) => {
       request.log.warn("Failed to save token in Redis");
     }
 
-    // Check origin header
-    const origin = request.headers.origin;
+    // Check if it's a mobile app
+    const isMobile = request.headers["x-app-type"] === "mobile";
 
     // Prepare response with token and user data
     const responseData = { 
@@ -278,7 +278,7 @@ export const login = async (request, reply) => {
     };
 
     // For web: also set httpOnly cookie as fallback/additional security
-    if (origin !== process.env.MOBILE_APP_URL) {
+    if (!isMobile) {
       reply.setCookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -369,8 +369,8 @@ export const verifyIdentityByOtp = async (request, reply) => {
       request.log.warn({ err: redisErr }, "Failed to save session token in Redis");
     }
 
-    // Check origin header
-    const origin = request.headers.origin;
+    // Check if it's a mobile app
+    const isMobile = request.headers["x-app-type"] === "mobile";
 
     // Prepare response with token and user data
     const responseData = { 
@@ -380,7 +380,7 @@ export const verifyIdentityByOtp = async (request, reply) => {
     };
 
     // For web: also set httpOnly cookie as fallback/additional security
-    if (origin !== process.env.MOBILE_APP_URL) {
+    if (!isMobile) {
       reply.setCookie("token", token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -496,13 +496,13 @@ export const resendVerifyIdentityOtp = async (request, reply) => {
 
 export const logoutUser = async (request, reply) => {
   try {
-    const origin = request.headers.origin;
+    const isMobile = request.headers["x-app-type"] === "mobile";
     const userId = request.user._id;
     const cacheKey = `session:${userId}`;
 
     // Decide where to read token from
     let token;
-    if (origin === process.env.MOBILE_APP_URL) {
+    if (isMobile) {
       // Mobile app: expect Bearer token in Authorization header
       if (request.headers.authorization) {
         const parts = request.headers.authorization.split(" ");
@@ -531,7 +531,7 @@ export const logoutUser = async (request, reply) => {
         request.log.debug({ cacheKey }, "Cache miss for logout");
       }
 
-      if (origin === process.env.MOBILE_APP_URL) {
+      if (isMobile) {
         // ✅ Mobile: no cookie clearing
         return reply.code(200).send({
           success: true,

@@ -19,7 +19,8 @@ const connectToDB = async () => {
         console.log("MongoDB connected successfully")
     } catch (error) {
         console.log("MonogoDB connection failed", error)
-        process.exit(1)
+        console.log("Note: You need to have MongoDB running locally or use a MongoDB Atlas connection string in .env")
+        // Don't exit the process for now, so we can test other parts
     }
 }
 

@@ -1,6 +1,7 @@
 // server.js
 import 'dotenv/config';
 import Fastify from "fastify";
+// Trigger nodemon restart
 import multipart from "@fastify/multipart";
 import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
@@ -95,7 +96,18 @@ await app.register(helmet, { contentSecurityPolicy: false });
 await app.register(multipart, {limits: { fileSize: 5 * 1024 * 1024 }});// 5 MB
 await app.register(fastifyCookie, { secret: process.env.JWT_SECRET, hook: "onRequest" });
 await app.register(fastifyCors, {
-  origin: process.env.FRONTEND_URL,
+  origin: (origin, cb) => {
+    // Allow requests without origin (mobile apps)
+    if (!origin) {
+      return cb(null, true);
+    }
+    // Allow the frontend URL
+    if (origin === process.env.FRONTEND_URL) {
+      return cb(null, true);
+    }
+    // Otherwise, block
+    return cb(new Error("Not allowed by CORS"), false);
+  },
   credentials: true,
 })
 
@@ -134,7 +146,16 @@ const rateLimiter = new RateLimiterRedis({
 //fastify.authenticate method
 app.decorate("authenticate", async function (request, reply) {
   try {
-    const token = request.cookies.token;
+    let token = request.cookies.token;
+    
+    // If no token in cookies, check Authorization header
+    if (!token && request.headers.authorization) {
+      const authHeader = request.headers.authorization;
+      if (authHeader.startsWith("Bearer ")) {
+        token = authHeader.slice(7);
+      }
+    }
+
     if (!token) {
       return reply.code(401).send({
         success: false,
