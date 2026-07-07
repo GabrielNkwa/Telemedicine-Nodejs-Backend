@@ -87,7 +87,21 @@ const app = Fastify({ logger: true });
 const JWT_SECRET = process.env.JWT_SECRET;
 const port = config.PORT || 3000;
 
+app.get("/", async (_request, reply) => {
+  return reply.send({
+    message: "Marcusina Telemedicine API is running",
+    docs: "/docs",
+    health: "/health"
+  });
+});
 
+app.get("/health", async (_request, reply) => {
+  return reply.send({
+    status: "ok",
+    service: "telemedicine-backend",
+    timestamp: new Date().toISOString()
+  });
+});
 
 // Register plugins
 await app.register(fastifyJwt, { secret: process.env.JWT_SECRET});
